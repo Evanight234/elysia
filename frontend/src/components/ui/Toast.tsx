@@ -33,7 +33,9 @@ function ToastCard({ toast, onRemove }: { toast: ToastItem; onRemove: (id: strin
     useEffect(() => {
         const duration = toast.duration ?? 4000
         timerRef.current = setTimeout(() => handleClose(), duration)
-        return () => clearTimeout(timerRef.current)
+        return () => {
+            if (timerRef.current) clearTimeout(timerRef.current)
+        }
     }, [])
 
     const icons = {
