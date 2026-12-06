@@ -1,0 +1,776 @@
+# ElysiaApp — Upgrade & Performance Quest Board
+
+> Dokumen kerja untuk upgrade `D:\elysiaapp`. Setiap **Quest = 1 PR**. Format: tujuan → file → langkah → Definition of Done (DoD).
+> Stack baseline: Bun + ElysiaJS · Neon Postgres (drizzle `neon-http`) · React 19 + Vite 8 + TS · i18next (30 locale bundled) · Cloudinary · Vercel (FE static SPA + BE serverless).
+
+---
+
+## 0. Ringkasan & urutan eksekusi
+
+| Fase | Quest | Tema |
+|---|---|---|
+| **0. Fondasi** | Q00–Q04 | Baseline ukur, hapus komentar paragraf, satu sumber progress, bersihkan dependency, kontrak tipe |
+| **1. Data & API** | Q05–Q13 | Select kolom, N+1/query liar, index, paginasi, anti double-call, paralel, timeout, Redis, pooling |
+| **2. Frontend** | Q14–Q19 | Skeleton, optimistic UI, re-render, debounce+autocomplete, virtualisasi, code splitting |
+| **3. Aset & delivery** | Q20–Q26 | WebP/AVIF, resize, lazy/eager, CDN+cache, self-host font, brotli, third-party |
+| **4. Arsitektur** | Q27–Q30 | SSR/prerender, background job, scaling, stream AI |
+| **5. Observability & QA** | Q31–Q34 | Tracing, RUM, PageSpeed budget, uji device kentang |
+
+**Legenda:** Effort `S` <0,5 hari · `M` 0,5–1,5 hari · `L` 2–4 hari · `XL` >4 hari.
+Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice to have.
+
+**Sprint yang disarankan**
+1. Sprint 1 — Q00–Q04 (fondasi bersih, tidak ada user-visible change)
+2. Sprint 2 — Q05–Q13 (backend naik kelas)
+3. Sprint 3 — Q14–Q19 (frontend terasa instan)
+4. Sprint 4 — Q20–Q26 (payload & delivery)
+5. Sprint 5 — Q27–Q30 (arsitektur; boleh ditunda kalau waktu mepet)
+6. Sprint 6 — Q31–Q34 (observability + QA, sekaligus bukti angka sebelum/sesudah)
+
+---
+
+## FASE 0 — FONDASI
+
+### Quest 00 — Baseline & guardrail sebelum optimasi ✅ **SELESAI (2026-12-06)**
+**Tujuan:** punya angka pembanding supaya klaim "lebih cepat" terbukti.
+**Effort:** S · **P0** · **Depends:** —
+
+> 📊 **Hasil:** `docs/baseline/BASELINE.md` (angka nyata) + `docs/baseline/lh-login-mobile.json` + `docs/baseline/books-paginated-sample.json`.
+> Ringkas: bundle 803 kB (1 chunk) · p95 `/books/paginated` **2.482 ms** dengan payload **4,53 MiB** · Lighthouse mobile `/login` **56** (LCP 11,5 s, 2.015 KiB) · API **tanpa kompresi** · `paragraph_comments` & `reading_progress` **0 baris**.
+
+**Langkah**
+- [ ] Catat: ukuran bundle `frontend/dist` per chunk (`du -h`, sort desc), jumlah request awal, ukuran gambar terbesar (Cloudinary asli).
+- [ ] Catat Lighthouse mobile (Slow 4G + 4× CPU throttle) untuk `/login`, `/home`, `/books/:id`, `/read/:bookId/chapter/:n` → simpan JSON di `docs/baseline/`.
+- [ ] Catat p95 latency endpoint (`/books/paginated`, `/books/:id`, `/books/:id/chapters/:n`) pakai 20× `curl -w '%{time_total}'`.
+- [ ] Simpan hasil di `docs/baseline/BASELINE.md` (tabel: metrik · sekarang · target).
+
+**DoD**
+- [x] `docs/baseline/BASELINE.md` terisi angka nyata untuk 4 halaman + 3 endpoint.
+- [x] Blocker ditemukan & diperbaiki: `frontend/src/components/ui/Toast.tsx` error TS2345 membuat `bun run build` **gagal total** (guard `if (timerRef.current)`).
+
+---
+
+### Quest 01 — Hapus fitur komentar paragraf (`paragraph_comments`)
+**Tujuan:** buang fitur mati (tabel ada, endpoint tidak ada, UI menampilkan 0 selamanya).
+**Effort:** M · **P0** · **Depends:** —
+
+**File**
+- `backend/src/db/schema/paragraphComments.ts` → hapus
+- `backend/src/db/schema/index.ts` → hapus baris export
+- `backend/src/modules/books/books.service.ts` → `getChapterByNumber`: buang `comments: 0` & `totalComments: 0`
+- `frontend/src/components/ui/CommentSection.tsx` + `CommentSection.css` → hapus
+- `frontend/src/pages/users/ReadChapter.tsx` → buang import, state `activeComment`, tombol `MessageSquare`, blok render
+- `frontend/src/pages/users/ReadChapter.css` → hapus style komentar
+
+**Langkah**
+- [ ] Hapus schema + export, lalu `bunx drizzle-kit generate` (migration `DROP TABLE paragraph_comments`).
+- [ ] Rapikan service: response chapter jadi `{...chapter, paragraphs: [{id, text}]}`.
+- [ ] Bersihkan UI reader: paragraf tidak lagi punya ikon komentar/clikable.
+- [ ] Jalankan `bunx tsc --noEmit` di `backend/` dan `frontend/`.
+
+**DoD**
+- [ ] `grep -ri "paragraph_comment\|CommentSection\|paragraphComments"` → 0 hasil.
+- [ ] Migration baru ada di `backend/drizzle/` dan sudah tercatat di `meta/_journal.json`.
+- [ ] Reader tetap render normal, tanpa elemen komentar.
+
+---
+
+### Quest 02 — Hapus `reading_progress`, satukan ke `library.lastChapterRead`
+**Tujuan:** satu sumber kebenaran progress; hilangkan tabel yang tidak pernah dipakai route mana pun.
+**Effort:** M · **P0** · **Depends:** —
+
+**File**
+- `backend/src/db/schema/readingProgres.ts` → hapus
+- `backend/src/db/schema/index.ts` → hapus export
+- `frontend/src/types/index.ts` → hapus `ReadingProgress`, perbaiki `LibraryItem`
+- `frontend/src/pages/users/BookDetail.tsx`, `Library.tsx`, `ReadChapter.tsx` → pastikan baca `lastChapterRead` (bukan `lastChapter.id`)
+
+**Langkah**
+- [ ] Cek pemakaian: `grep -rn "reading_progress\|readingProgress" backend/src frontend/src` → harus kosong setelah dihapus.
+- [ ] `LibraryItem` → `lastChapterRead: number | null` (backend kirim `lastChapterRead`, FE sekarang salah pakai `lastChapterId`).
+- [ ] `GET /books/:id` sertakan `lastChapterRead` user (join `library`) supaya tombol "Lanjut baca" akurat.
+- [ ] Migration `DROP TABLE reading_progress` (backup dulu kalau ada isi: `SELECT count(*)`).
+
+**DoD**
+- [ ] Tidak ada referensi `reading_progress` di kode maupun schema.
+- [ ] Tombol "Lanjut baca" di `BookDetail` mengarah ke `lastChapterRead` yang benar (uji: baca ch.3 → buka detail → lanjut ke ch.3).
+
+---
+
+### Quest 03 — Bersihkan dependency & artefak mati
+**Tujuan:** kurangi install time, bundle, dan permukaan serangan.
+**Effort:** S · **P0** · **Depends:** Q01, Q02
+
+**Temuan audit**
+| Item | Status | Aksi |
+|---|---|---|
+| `tailwindcss` + `@tailwindcss/vite` (FE) | `@import "tailwindcss"` ada di `index.css`, **0 utility class dipakai** | hapus plugin + import; ganti preflight dengan reset kecil sendiri |
+| `@elysiajs/bearer` (BE) | tidak pernah di-import | hapus |
+| `postgres` (BE) | tidak dipakai (driver aktif `@neondatabase/serverless`) | hapus |
+| `.chaos-sandbox/` (125 MB copy repo) | artefak audit | hapus dari disk |
+| `frontend/lint_output.txt` | artefak | hapus |
+| `about.html` di root | duplikat halaman `/about` | hapus (atau pindah ke `docs/`) |
+| `frontend/package-lock.json` **dan** `bun.lock` | dua lockfile | pilih satu (bun) |
+| locale `da.json`, `no.json` | ada tapi **tidak di-register** di `i18n/index.ts` | daftarkan (bug nyata) |
+
+**DoD**
+- [ ] `bun install` bersih; `bun run build` (FE) sukses; `bunx tsc --noEmit` (BE) sukses.
+- [ ] CSS bundle turun (catat sebelum/sesudah).
+- [ ] Bahasa Denmark & Norwegia muncul & berfungsi di `LanguageSwitcher`.
+
+---
+
+### Quest 04 — Sinkronkan kontrak tipe FE ↔ BE
+**Tujuan:** tipe FE sekarang berbohong (drift), bikin bug sunyi.
+**Effort:** S · **P1** · **Depends:** Q02
+
+**Drift yang ditemukan**
+- `LibraryItem.lastChapterId` (FE) vs `library.lastChapterRead` (BE).
+- `Chapter.order` (FE) vs `chapters.number` (BE).
+- `Book.chapters` wajib (FE) tapi tidak semua endpoint mengirimnya.
+
+**Langkah**
+- [ ] Buat `shared/types.ts` (atau `backend/src/types/api.ts` + import path alias) berisi DTO response: `BookSummary`, `BookDetail`, `ChapterSummary`, `ChapterDetail`, `LibraryItem`, `Notification`, `Pagination<T>`.
+- [ ] Pakai tipe itu di FE (hapus duplikasi per-file `interface Book`).
+- [ ] Tambahkan `satisfies`/return type eksplisit di service BE supaya drift ketahuan saat compile.
+
+**DoD**
+- [ ] `tsc --noEmit` FE & BE hijau; tidak ada `any` baru di layer API.
+
+---
+
+## FASE 1 — DATA & API
+
+### Quest 05 — Select kolom seperlunya
+**Tujuan:** payload buku/chapter sekarang membawa `content` dan `description` ke mana-mana.
+**Effort:** M · **P1** · **Depends:** Q04
+
+**Temuan**
+- `GET /books/:id` mengembalikan **semua chapter lengkap dengan `content`** — dipakai reader hanya untuk daftar judul chapter. Ini payload terbesar di app.
+- `GET /chapters` mengembalikan seluruh chapter semua buku + isi.
+- `GET /library` sudah memilih kolom (bagus) — jadikan pola.
+
+**Langkah**
+- [ ] `getBookById`: chapters → `select({id, number, title})` saja; tambah endpoint terpisah `GET /books/:id/chapters/:n` (sudah ada) sebagai satu-satunya pengangkut `content`.
+- [ ] `getAllBooks` → batasi kolom (`id,title,author,cover,category,viewCount,likeCount,createdAt`).
+- [ ] `getBooksPaginated`/`searchBooksPaginated` → kolom ringkas yang sama.
+- [ ] `/chapters` (semua) → jadikan `/chapters?bookId=&page=` atau hapus kalau tidak dipakai.
+
+**DoD**
+- [ ] Ukuran response `GET /books/:id` turun drastis (ukur `curl -s ... | wc -c` sebelum/sesudah; target < 8 KB untuk 50 chapter).
+- [ ] Reader + BookDetail tetap berfungsi.
+
+---
+
+### Quest 06 — Audit N+1 & query tak terbatas
+**Tujuan:** hilangkan query O(n) dan endpoint tanpa batas.
+**Effort:** M · **P1** · **Depends:** Q05
+
+**Temuan**
+- `createBook` menarik **semua** `books.id` lalu regex di JS untuk cari nomor terbesar → O(n) + race condition (dua admin simpan bersamaan = ID kembar).
+- `getAllBooks`, `getUserNotifications`, `GET /admin/notifications`, `GET /chapters` tanpa `limit`.
+- Tabel `likes(book_id)` tanpa index (dipakai `checkIsLiked`).
+
+**Langkah**
+- [ ] `createBook`: ganti dengan `SELECT COALESCE(MAX(NULLIF(regexp_replace(id,'\D','','g'),'')::int),0)+1` atau tabel `counters` + `UPDATE ... RETURNING` (atomik).
+- [ ] Semua list endpoint wajib `limit` default & maksimum (lihat Q08).
+- [ ] Tambah index `likes(book_id)`.
+- [ ] Audit dengan `EXPLAIN ANALYZE` untuk 5 query terpanas; simpan hasil di `docs/baseline/PLAN.md`.
+
+**DoD**
+- [ ] Tidak ada `db.select()` tanpa `.limit()` di list endpoint.
+- [ ] `EXPLAIN` tidak menunjukkan `Seq Scan` pada tabel >10k baris.
+
+---
+
+### Quest 07 — Index untuk query yang sering
+**Tujuan:** `ORDER BY created_at` + filter status masih scan.
+**Effort:** S · **P1** · **Depends:** —
+
+> ⚠️ **Koreksi hasil verifikasi (Quest 00):** index `pg_trgm` + `books_*_trgm_idx` + `library_user_status_idx` **SUDAH ADA** di DB live (21 index, extension `pg_trgm` aktif), walaupun `0001_search_and_library_optimization.sql` **tidak terdaftar** di `drizzle/meta/_journal.json`.
+> Jadi masalahnya bukan "index hilang", tapi **migrasi tidak reproducible** — environment baru (staging/prod lain) tidak akan mendapat index ini lewat `drizzle-kit migrate`. Tugas pertama Q07 = mendaftarkan `0001` ke journal / jadikan ulang sebagai migration resmi.
+
+**Langkah**
+- [ ] Verifikasi live: `cd backend && bun run scripts/db-audit.ts` (sudah dibuat di Q00) → cetak 21 index + extension + row count.
+- [ ] Kalau belum ada, jalankan isi `0001` (pg_trgm + GIN title/author/category + library composite) dan catat di journal.
+- [ ] Tambah index baru:
+  - `books (created_at DESC)` — untuk pagination default.
+  - `chapters (book_id, number)` **UNIQUE** — mempercepat lookup per nomor + cegah duplikat chapter.
+  - `notifications (user_id, created_at DESC)` dan partial `(user_id) WHERE is_read = false` — untuk badge unread.
+  - `likes (book_id)`.
+- [ ] Ukur efek: `EXPLAIN ANALYZE` sebelum/sesudah, catat di `docs/baseline/PLAN.md`.
+
+**DoD**
+- [ ] Semua index ada di DB live (bukan cuma di file SQL).
+- [ ] Migration tercatat di `_journal.json` + ada file `.sql` baru yang reproducible.
+
+---
+
+### Quest 08 — Paginasi wajib untuk semua hasil API
+**Tujuan:** tidak ada endpoint yang bisa mengembalikan 10k baris.
+**Effort:** M · **P1** · **Depends:** Q06
+
+**Langkah**
+- [ ] Standarkan kontrak `{ items|books, pagination:{page,limit,total,totalPages} }` (library & books sudah; samakan).
+- [ ] Tambahkan pagination ke: `/admin/users`, `/admin/notifications`, `/chapters`, `/notifications` (legacy non-paginated dihapus).
+- [ ] Clamp `limit` maks 100, `page` min 1, dan **tolak** `limit`/`offset` di luar batas (422).
+- [ ] FE: semua tabel admin pakai kontrol paginasi yang sama (komponen `Pagination` dipakai ulang, sekarang logic-nya diduplikasi 5×).
+
+**DoD**
+- [ ] `curl` endpoint list tanpa `limit` → maksimal 100 baris.
+- [ ] 5 halaman admin & 3 halaman user memakai komponen paginasi bersama.
+
+---
+
+### Quest 09 — Cegah API call dobel
+**Tujuan:** sekarang `/auth/me` dipanggil 4× per load (tiap guard punya `useAuthCheck` sendiri) + double-fetch StrictMode.
+**Effort:** M · **P0** · **Depends:** Q04
+
+**Langkah**
+- [ ] Ganti 4 guard di `App.tsx` dengan satu `AuthProvider` + context (`{user, status}`); guard cuma baca context.
+- [ ] Cache hasil `/auth/me` dengan TTL 30–60 s (module-level `Map` atau React Query) → navigasi antar halaman tidak re-verify.
+- [ ] Axios: tambah request-dedup (key `method+url+params`) untuk GET; `AbortController` untuk yang dibatalkan.
+- [ ] Pastikan effect fetch memakai guard `ignore`/`AbortController` agar StrictMode dev tidak dobel.
+- [ ] Hapus duplikasi state auth: zustand persist **atau** localStorage manual — pilih satu (rekomendasi: zustand + `token` di satu tempat).
+
+**DoD**
+- [ ] Network tab saat buka `/home`: **1×** `/auth/me`, 1× `/books/paginated`.
+- [ ] Logout → tidak ada request 401 berulang.
+
+---
+
+### Quest 10 — Request independen jalan paralel
+**Tujuan:** hilangkan waterfall.
+**Effort:** S · **P1** · **Depends:** Q09
+
+**Langkah**
+- [ ] Frontend: audit semua halaman; gabungkan fetch yang tidak saling bergantung (`BookDetail` = book + library status + like status; `Profile` = profile + stats) dengan `Promise.all`.
+- [ ] Backend: `getBookById` sudah paralel — terapkan pola sama di `library.route`/`admin` bila ada 2+ query.
+- [ ] Hindari `Promise.all` untuk query yang menulis ke baris sama (race).
+
+**DoD**
+- [ ] Waterfall di Network tab untuk `/books/:id` maksimal 2 level.
+- [ ] TTFB halaman detail turun (catat angka).
+
+---
+
+### Quest 11 — Timeout + retry untuk panggilan eksternal
+**Tujuan:** tidak ada request menggantung selamanya.
+**Effort:** S · **P1** · **Depends:** Q09
+
+**Langkah**
+- [ ] Axios instance: `timeout: 10000`, `retry` 2× untuk GET (backoff 300/900 ms), **tanpa** retry untuk POST/PATCH/DELETE.
+- [ ] Backend: kalau ada `fetch` ke Cloudinary/eksternal, bungkus `AbortSignal.timeout(8000)`.
+- [ ] Tampilkan pesan error yang bisa ditindaklanjuti ("Koneksi lambat, coba lagi") alih-alih toast generik.
+- [ ] `onError` Elysia: tangani `TIMEOUT`/`ABORTED` → 504 dengan pesan rapi.
+
+**DoD**
+- [ ] Simulasi offline (DevTools) → UI menampilkan error dalam ≤10 s, tidak spinner abadi.
+- [ ] Retry hanya terjadi pada GET (verifikasi di Network tab).
+
+---
+
+### Quest 12 — Cache Redis untuk query panas
+**Tujuan:** hilangkan round-trip DB untuk data yang jarang berubah.
+**Effort:** L · **P2** · **Depends:** Q05, Q07
+
+**Langkah**
+- [ ] Provision **Upstash Redis** (REST, cocok serverless) → `UPSTASH_REDIS_REST_URL`/`TOKEN`.
+- [ ] Helper `cached(key, ttl, fn)` di `backend/src/utils/cache.ts` dengan degrade aman (kalau Redis down → langsung ke DB).
+- [ ] Cache: `books:page:{page}:{limit}` (60 s), `books:search:{q}:{page}` (60 s), `books:{id}` (120 s), `admin:stats` (300 s), daftar kategori (3600 s).
+- [ ] Invalidasi eksplisit saat `createBook/updateBook/deleteBook/create chapter/delete chapter` (hapus pola `books:*`).
+- [ ] Header `X-Cache: HIT|MISS` untuk verifikasi.
+
+**DoD**
+- [ ] Request kedua ke endpoint sama = `X-Cache: HIT`, latency turun (catat).
+- [ ] Setelah admin tambah buku, list langsung ter-update (invalidasi benar).
+- [ ] Redis mati → app tetap jalan (uji dengan token salah).
+
+---
+
+### Quest 13 — Connection pooling / driver DB
+**Tujuan:** perjelas model koneksi Neon dan hilangkan biaya per-query.
+**Effort:** M · **P2** · **Depends:** Q06
+
+**Catatan:** `drizzle-orm/neon-http` = **stateless HTTP per query** (tidak butuh pool, tapi tiap query = 1 round-trip HTTPS; tidak bisa transaksi multi-statement).
+
+**Langkah**
+- [ ] Dokumentasikan keputusan: tetap `neon-http` (simpel, cocok serverless) atau pindah `neon-serverless` Pool (butuh transaksi/`createBook` atomik).
+- [ ] Kalau pindah: pakai connection string **`-pooler`** milik Neon + `neonConfig.poolQueryViaFetch = true`.
+- [ ] Pastikan `createBook` atomik (lihat Q06) — kalau pakai transaksi, ini alasan kuat pindah driver.
+- [ ] Ukur: p50/p95 latency query sebelum/sesudah.
+
+**DoD**
+- [ ] `docs/ARCHITECTURE.md` menjelaskan pilihan driver + alasannya.
+- [ ] Tidak ada kebocoran koneksi (uji 100 request paralel tanpa error).
+
+---
+
+## FASE 2 — FRONTEND
+
+### Quest 14 — Skeleton loading
+**Tujuan:** hilangkan layout jump & spinner tunggal; persepsi cepat naik.
+**Effort:** M · **P0** · **Depends:** —
+
+**Langkah**
+- [ ] Komponen `Skeleton.tsx` (varian: `text`, `card`, `bookCard`, `row`, `avatar`) memakai CSS shimmer, ukuran **sama persis** dengan konten asli (tinggi/lebar tetap → CLS 0).
+- [ ] Ganti semua state `loading` spinner: `Home` (grid 12 kartu), `Search`, `Library`, `Notifications`, `BookDetail`, `ReadChapter`, `Profile`, 5 halaman admin.
+- [ ] Skeleton muncul **instan** (≤100 ms) dan hilang saat data tiba; kalau data <150 ms, hindari flash (delay 100 ms).
+- [ ] `prefers-reduced-motion` → matikan shimmer.
+
+**DoD**
+- [ ] Tidak ada halaman yang menampilkan spinner kosong tanpa struktur.
+- [ ] CLS < 0,05 di Lighthouse untuk `/home` & `/books/:id`.
+
+---
+
+### Quest 15 — Optimistic UI (update sebelum server jawab)
+**Tujuan:** aksi terasa instan; server jadi konfirmasi, bukan penentu.
+**Effort:** M · **P1** · **Depends:** Q14
+
+**Target aksi**
+- [ ] Like/unlike buku (counter langsung ±1, rollback + toast kalau gagal).
+- [ ] Tambah/hapus/pindah status library (buku langsung pindah tab).
+- [ ] Mark-all-read notifikasi (badge langsung 0).
+- [ ] Delete di tabel admin (baris hilang, restore + error kalau gagal).
+
+**Langkah**
+- [ ] Pakai `useOptimistic` (React 19) atau helper `optimisticUpdate(id, patch)` + snapshot rollback.
+- [ ] Disable tombol saat in-flight (cegah double submit) — sekaligus menutup Q09 untuk mutasi.
+- [ ] Revalidate diam-diam di background setelah sukses.
+
+**DoD**
+- [ ] Aksi terlihat berubah < 50 ms (tanpa menunggu network).
+- [ ] Gagal jaringan → state kembali konsisten + toast error.
+
+---
+
+### Quest 16 — Cegah re-render yang tidak perlu
+**Tujuan:** kurangi render ulang masif (context + parent besar).
+**Effort:** M · **P1** · **Depends:** Q15
+
+**Sumber masalah saat ini**
+- `ToastProvider` menyimpan `value` objek baru tiap render → seluruh tree re-render.
+- `UserLayout`/`AdminLayout` re-render tiap kali sidebar state berubah (listener `sidebar_toggle`).
+- `Home`/`Search` membuat ulang handler & array tiap render; `BookCard` inline di dalam map.
+- `useSidebarState` dipanggil di banyak halaman sekaligus.
+
+**Langkah**
+- [ ] `ToastContext`: pisahkan provider state & API context, memoized value.
+- [ ] Ekstrak `BookCard`, `Pagination`, `BookRow` jadi komponen `memo` dengan props primitif.
+- [ ] `useCallback` untuk handler yang dioper; `useMemo` untuk `getPageNumbers`/filter.
+- [ ] Zustand: pakai selector (`useAuthStore(s => s.user)`) — jangan ambil seluruh store.
+- [ ] Cek dengan React DevTools Profiler: catat jumlah render per interaksi.
+
+**DoD**
+- [ ] Klik like satu buku → hanya `BookCard` itu yang render (bukan seluruh grid).
+- [ ] Profiler: < 10 komponen render per navigasi sidebar.
+
+---
+
+### Quest 17 — Debounce search + autocomplete
+**Tujuan:** sekarang tiap ketikan memicu request (hanya ada `AbortController`).
+**Effort:** M · **P1** · **Depends:** Q09
+
+**Langkah**
+- [ ] `useDebouncedValue(query, 300)` → fetch hanya saat berhenti mengetik; tetap abort request lama.
+- [ ] Query < 2 karakter → jangan fetch, tampilkan state kosong.
+- [ ] Autocomplete: suggestion dari `/books/search?q=&limit=5` (atau endpoint `suggest` khusus yang mengembalikan `{id,title,author}`), tampil di dropdown, navigasi keyboard (↑↓ Enter Esc), ARIA `role="combobox"`.
+- [ ] Persist query di URL (`?q=`) supaya back/refresh tidak reset.
+- [ ] Terapkan debounce juga di `AdminSearch`.
+
+**DoD**
+- [ ] Ketik "harry" → maksimal **1** request (bukan 5).
+- [ ] Dropdown bisa dipakai penuh dengan keyboard.
+- [ ] Back button mengembalikan hasil pencarian sebelumnya.
+
+---
+
+### Quest 18 — Virtualisasi list panjang
+**Tujuan:** DOM tetap kecil walau datanya ratusan baris.
+**Effort:** M · **P2** · **Depends:** Q08
+
+**Langkah**
+- [ ] Pasang `@tanstack/react-virtual` (ringan, tanpa styling).
+- [ ] Terapkan di: daftar chapter di drawer reader, tabel `AdminControl`/`AdminNotification`, list `Notifications` (kalau nanti "load more" bukan paginasi).
+- [ ] Pastikan tinggi baris tetap (hindari virtualizer rusak); `overscan: 5`.
+- [ ] Jangan virtualisasi grid buku (sudah paginated) — cukup catat alasan.
+
+**DoD**
+- [ ] 1000 baris notifikasi → node DOM < 60.
+- [ ] Scroll 60 fps di DevTools (tidak ada long task > 50 ms).
+
+---
+
+### Quest 19 — Code splitting per halaman
+**Tujuan:** bundle awal sekarang = semua halaman + **30 file locale JSON**.
+**Effort:** L · **P1** · **Depends:** Q03
+
+**Langkah**
+- [ ] `React.lazy` + `Suspense` untuk semua route di `App.tsx`; fallback = skeleton halaman (Q14).
+- [ ] `manualChunks`: `react`, `i18n`, `admin` (halaman admin tidak perlu di bundle user).
+- [ ] Locale: berhenti `import` 30 JSON statis → dynamic `import('./locales/${lng}.json')` saat bahasa dipilih (fallback `en` tetap eager).
+- [ ] Prefetch chunk saat hover/focus link nav (route prefetch) untuk navigasi instan.
+- [ ] Analisa: `bunx vite-bundle-visualizer` → buang chunk > 100 KB yang tak perlu.
+
+**DoD**
+- [ ] Bundle awal (entry + vendor) < 250 KB gzip.
+- [ ] Membuka `/login` tidak mengunduh kode admin.
+- [ ] Ganti bahasa → hanya 1 file locale diunduh.
+
+---
+
+## FASE 3 — ASET & DELIVERY
+
+### Quest 20 — Semua gambar WebP/AVIF
+**Tujuan:** JPG/PNG sekarang dikirim apa adanya (wallpaper sampai ~1 MB).
+**Effort:** M · **P1** · **Depends:** —
+
+**Langkah**
+- [ ] **Prioritas #1 (temuan Quest 00):** 5 buku punya `cover` berupa **base64 data URI** di kolom DB (total ≈4,71 MB; `book-18` = 2,82 MB, `book-16` = 1,50 MB). Tulis script migrasi: decode → upload ke Cloudinary → ganti kolom `cover` dengan URL → verifikasi → baru boleh lanjut.
+- [ ] Ubah jalur upload admin: **tolak** `data:` URI (validasi `z.string().url()` / `startsWith('http')`), paksa upload ke Cloudinary, batasi 2 MB per cover.
+- [ ] Cloudinary: sisipkan transformasi di URL — `upload/**f_auto,q_auto**/...` → CDN otomatis kirim AVIF/WebP sesuai `Accept` browser (tanpa mengubah file asli).
+- [ ] Buat helper `imgUrl(src, {w, h, crop})` di `frontend/src/utils/image.ts` supaya tidak ada URL mentah tersebar (sekarang ada 24 `<img>` + URL hardcoded di 4 CSS).
+- [ ] Aset lokal (`src/assets/hero.png`, `public/qr.png`) → konversi build-time (`sharp`/`vite-imagetools`) ke WebP + AVIF.
+- [ ] CSS `background-image` yang menunjuk Cloudinary → pakai juga `f_auto,q_auto` (bisa `image-set()` untuk AVIF/WebP).
+
+**DoD**
+- [ ] `SELECT count(*) FROM books WHERE cover LIKE 'data:%'` = **0**.
+- [ ] Payload `GET /books/paginated` < 60 kB (dari 4,75 MB).
+- [ ] Network tab: `content-type` gambar = `image/avif` atau `image/webp` (di Chrome).
+- [ ] Total byte gambar halaman `/login` turun ≥ 60%.
+
+---
+
+### Quest 21 — Kecilkan sesuai ukuran tampil (srcset/sizes)
+**Tujuan:** jangan kirim 2000px untuk kartu 200px.
+**Effort:** M · **P1** · **Depends:** Q20
+
+**Langkah**
+- [ ] `srcSet` + `sizes` untuk semua gambar konten: cover buku (`w_160/240/320`), hero (`w_640/1024/1600`), avatar (`w_64/128`).
+- [ ] `width` + `height` eksplisit di setiap `<img>` → cegah CLS.
+- [ ] `dpr` handling: `w_` diskalakan 2× untuk layar retina (atau pakai `dpr_auto`).
+- [ ] Thumbnail kartu pakai `c_fill,g_auto` supaya aspect ratio seragam (sekarang kartu bisa "loncat" tinggi).
+
+**DoD**
+- [ ] Di viewport 375 px, cover yang diunduh ≤ 320 px lebar.
+- [ ] Lighthouse: "Properly size images" = lulus.
+
+---
+
+### Quest 22 — Lazy load gambar bawah layar, **eager** untuk gambar utama
+**Tujuan:** LCP cepat, byte awal minimal.
+**Effort:** S · **P0** · **Depends:** Q20, Q21
+
+**Langkah**
+- [ ] Semua gambar di bawah fold: `loading="lazy" decoding="async"`.
+- [ ] **Gambar paling atas (hero login, cover buku pertama, wallpaper) → `loading="eager"` + `fetchpriority="high"`, JANGAN lazy.**
+- [ ] Gambar fold-2 pertama di `Home` boleh `loading="eager"` (biar tidak ada jeda saat scroll sedikit).
+- [ ] `content-visibility: auto` untuk section panjang di bawah (opsional, ukur dulu).
+- [ ] Placeholder blur/low-quality (`q_auto:low,w_20`) + `background-color` dari warna dominan → tidak ada kotak putih.
+
+**DoD**
+- [ ] LCP element = gambar hero dengan `fetchpriority=high`, bukan gambar lazy.
+- [ ] LCP < 2,5 s di Slow 4G (mobile).
+
+---
+
+### Quest 23 — File statis via CDN + cache browser
+**Tujuan:** hit berikutnya tanpa network (atau 304 saja).
+**Effort:** S · **P1** · **Depends:** Q19
+
+**Langkah**
+- [ ] `frontend/vercel.json`: header untuk `/assets/*` → `Cache-Control: public, max-age=31536000, immutable`.
+- [ ] HTML (`/`, `/index.html`) → `Cache-Control: no-cache` (wajib revalidate, supaya deploy baru langsung terpakai).
+- [ ] `/favicon.svg`, `/icons.svg` → `max-age=604800`.
+- [ ] API GET publik (`/books/paginated`, `/books/:id`) → `Cache-Control: public, s-maxage=60, stale-while-revalidate=300` + `ETag`.
+- [ ] Gambar: sudah di CDN Cloudinary (biarkan default, jangan tambah query acak yang merusak cache).
+- [ ] Pastikan nama file build ber-hash (default Vite) — jangan pakai `?v=` manual.
+
+**DoD**
+- [ ] Reload kedua: aset dari `disk cache` / `memory cache`.
+- [ ] Deploy baru langsung terlihat (HTML tidak ke-cache basi).
+
+---
+
+### Quest 24 — Self-host font + batasi weight
+**Tujuan:** sekarang font diambil lewat `@import url(fonts.googleapis.com)` **di dalam CSS** — render-blocking + third-party, dan ada 3 keluarga × 5–6 weight.
+**Effort:** M · **P0** · **Depends:** —
+
+> 📊 Baseline: Lighthouse mengukur render-blocking **1.520 ms** (hematan terbesar kedua setelah gambar).
+
+**Temuan**
+- `Login.css`, `Register.css`, `ForgetPassword.css` → `Outfit` 300–800 (6 weight) + `Poppins` 300–700 (5 weight).
+- `ReadChapter.css` → `Merriweather` 3 weight + `Outfit` 4 weight.
+- `index.css` mendeklarasikan `Nunito` yang **tidak pernah dimuat** → selalu fallback ke system font.
+
+**Langkah**
+- [ ] Pilih maksimal **2 keluarga × 2–3 weight** (mis. `Outfit` 400/600 untuk UI, `Merriweather` 400 untuk isi chapter). Hapus sisanya.
+- [ ] Unduh `woff2` (subset latin) → simpan di `frontend/public/fonts/`, deklarasikan `@font-face` lokal dengan `font-display: swap`.
+- [ ] `<link rel="preload" as="font" type="font/woff2" crossorigin>` hanya untuk font yang dipakai di atas fold.
+- [ ] Hapus semua `@import url(fonts.googleapis...)`.
+- [ ] Selaraskan `--sans`/`--heading` di `index.css` dengan font yang benar-benar ada.
+
+**DoD**
+- [ ] 0 request ke `fonts.googleapis.com` / `fonts.gstatic.com`.
+- [ ] Total font ≤ 4 file & ≤ 200 KB.
+- [ ] Tidak ada FOIT; CLS dari font = 0.
+
+---
+
+### Quest 25 — Kompresi Brotli/Gzip
+**Tujuan:** pastikan HTML/JS/CSS/JSON benar-benar terkompresi.
+**Effort:** S · **P0** · **Depends:** Q23
+
+> 📊 Baseline: `curl -H 'Accept-Encoding: br, gzip'` ke API → **tidak ada** `Content-Encoding`, payload tetap 4.750.756 B.
+
+**Langkah**
+- [ ] FE statis di Vercel: verifikasi `content-encoding: br` untuk `.js`, `.css`, HTML.
+- [ ] BE: pasang `@elysiajs/compress` (atau `elysia-compress`) dengan threshold 1 KB dan Brotli untuk `Accept-Encoding: br`; ukur JSON `/books/paginated` sebelum/sesudah.
+- [ ] Kalau deploy pakai Docker sendiri (ada `Dockerfile` root, port 7860): aktifkan `gzip on`/`brotli on` di reverse proxy.
+- [ ] Catat di `docs/baseline/BASELINE.md`: byte transfer per halaman.
+
+**DoD**
+- [ ] `curl -H 'Accept-Encoding: br' -I` → `content-encoding: br` pada API & aset.
+- [ ] Payload JSON turun ≥ 60%.
+
+---
+
+### Quest 26 — Script pihak ketiga dimuat belakangan
+**Tujuan:** tidak ada third-party yang memblokir render.
+**Effort:** S · **P2** · **Depends:** Q24
+
+**Langkah**
+- [ ] Audit: sekarang satu-satunya pihak ketiga adalah Google Fonts (Q24 menuntaskannya). Tidak ada analytics/GTM di `index.html` — jaga tetap begitu.
+- [ ] Kalau nanti perlu analytics: `defer`/`async`, atau muat setelah `load` + `requestIdleCallback`; jangan di `<head>` sebelum CSS kritis.
+- [ ] Tambah check di CI: gagal kalau ada `<script src="http...">` baru tanpa `defer`/`async`.
+- [ ] Preconnect hanya untuk domain yang benar-benar dipakai (`res.cloudinary.com`), dan hanya 1–2.
+
+**DoD**
+- [ ] `index.html` tanpa script sinkron eksternal.
+- [ ] Lighthouse "Eliminate render-blocking resources" bersih.
+
+---
+
+## FASE 4 — ARSITEKTUR
+
+### Quest 27 — Server-side render / prerender
+**Tujuan:** FCP/SEO sekarang bergantung pada JS; SPA murni.
+**Effort:** XL · **P2** · **Depends:** Q19 · **Butuh keputusan**
+
+**Realita:** auth sekarang berbasis `localStorage` → **tidak kompatibel** dengan SSR. SSR menuntut token di cookie `httpOnly` + state per-request.
+
+**Tahapan yang disarankan (bertahap, jangan sekali jalan)**
+- [ ] **Step A (murah, dampak cepat):** prerender halaman publik statis (`/login`, `/about`) + inject `<title>`, meta description, OG tags per route lewat plugin Vite (`vite-plugin-ssr` ringan atau script prerender). Ini sudah memperbaiki SEO & FCP.
+- [ ] **Step B (menengah):** meta dinamis untuk `/books/:id` & `/read/:bookId/chapter/:n` — Vercel Edge Function yang mengambil judul/cover dari DB lalu menyuntikkan meta ke shell HTML (tanpa full hydration SSR).
+- [ ] **Step C (besar):** migrasi ke **React Router 7 framework mode** (`react-router-dom` 7 sudah terpasang) atau Vike: route module + `loader` server, auth pindah ke cookie `httpOnly` + `SameSite=Lax`, `useAuthCheck` dihapus, stream `defer` untuk data lambat.
+- [ ] Siapkan fallback: kalau Step C ditunda, minimal pastikan `index.html` punya meta statis yang layak + `sitemap.xml` + `robots.txt`.
+
+**DoD**
+- [ ] Step A: `view-source` halaman publik berisi konten & meta (bukan `<div id="root"></div>` kosong).
+- [ ] Step C (kalau dikerjakan): LCP SSR < 1,5 s; tidak ada flash "login dulu" pada halaman publik.
+
+---
+
+### Quest 28 — Tugas lambat ke background job
+**Tujuan:** response API tidak menunggu pekerjaan non-kritis.
+**Effort:** L · **P2** · **Depends:** Q12
+
+**Langkah**
+- [ ] Kandidat job: increment `view_count` (sekarang **tidak pernah di-increment sama sekali** — bug), fan-out notifikasi broadcast, regenerasi cache, kirim email, sitemap rebuild.
+- [ ] Opsi infrastruktur: **Vercel Cron** (jadwal) + **Upstash QStash** (queue + retry) untuk serverless; kalau self-host: `bun` worker + Redis queue.
+- [ ] Tulis `backend/src/jobs/` dengan kontrak `run(payload)` idempoten & logging.
+- [ ] Pindahkan `view_count` ke job agregasi (batch 1 menit) supaya tidak `UPDATE` tiap page view.
+
+**DoD**
+- [ ] `GET /books/:id` tidak menulis ke DB (read-only), view tetap terhitung (cek setelah 1 menit).
+- [ ] Broadcast ke 500 user selesai di background; response < 200 ms.
+
+> 🔎 **Bug terkait:** `sendBroadcastNotification` menyisipkan `userId: 'all'` padahal `notifications.userId` punya FK ke `users.id` → kemungkinan gagal (FK violation), dan `markAsRead` memfilter `userId = user.id` sehingga baris broadcast tidak akan pernah terlihat user. Perlu desain ulang: `userId NULL` + tabel `notification_reads`, atau fan-out insert per user (di job ini).
+
+---
+
+### Quest 29 — Load balancer / horizontal scaling
+**Tujuan:** jelas kapan butuh LB dan kapan tidak.
+**Effort:** S · **P2** · **Depends:** Q13
+
+**Kenyataan:** di Vercel (FE static + BE serverless) **tidak perlu LB** — sudah auto-scale & geo-distributed. LB baru relevan kalau deploy ke VPS/Docker (`Dockerfile` root ada, port 7860).
+
+**Langkah**
+- [ ] Dokumentasikan target deploy di `docs/ARCHITECTURE.md` (Vercel vs VPS).
+- [ ] Kalau VPS: Nginx/Caddy sebagai reverse proxy + `least_conn`, 2+ instance Bun (`cluster`/pm2), health check `/health` (buat endpoint-nya), sticky session tidak perlu karena JWT stateless.
+- [ ] Tambahkan `/health` + `/ready` (cek DB) di backend — berguna di kedua skenario.
+- [ ] Rate limit `elysia-rate-limit` sekarang in-memory → kalau multi-instance, pindah ke Redis store (pakai Q12).
+
+**DoD**
+- [ ] `docs/ARCHITECTURE.md` menyebut pilihan + alasan, dan `/health` mengembalikan `{db: 'ok'}`.
+
+---
+
+### Quest 30 — Stream jawaban AI per token
+**Status: ⛔ BLOCKED — tidak applicable.** Tidak ada fitur AI/LLM di repo ini (tidak ada endpoint, tidak ada SDK, tidak ada API key AI).
+
+**Butuh keputusan Sky dulu:** fitur AI-nya mau apa?
+- Opsi A — **Ringkasan chapter (AI recap)** per chapter atau "recap sampai chapter ini".
+- Opsi B — **Rekomendasi buku** berbasis riwayat library (bisa tanpa LLM, cukup heuristik + Redis).
+- Opsi C — **Asisten chat** di halaman baca ("jelaskan istilah ini").
+
+**Kalau dipilih, rancangan teknisnya:**
+- [ ] Backend: `POST /ai/chat` → `ReadableStream` dengan format **SSE** (`text/event-stream`, event `token`/`done`/`error`), `Cache-Control: no-cache`, `X-Accel-Buffering: no`.
+- [ ] Elysia: `new Response(stream, {headers})` dari generator async; jangan buffer.
+- [ ] Frontend: `fetch` + `res.body.getReader()` + `TextDecoder`, atau `EventSource` (kalau GET); render token incremental, tombol Stop → `AbortController`.
+- [ ] Rate limit terpisah (mis. 10 req/menit/user) + kuota token per user + timeout 60 s.
+- [ ] Fallback: kalau streaming tidak didukung, kirim JSON utuh.
+
+**DoD (nanti)**
+- [ ] Token muncul progresif (< 1 s sampai token pertama), Stop benar-benar menghentikan stream & tidak bocor koneksi.
+
+---
+
+## FASE 5 — OBSERVABILITY & QA
+
+### Quest 31 — Trace request lambat
+**Tujuan:** tahu endpoint mana yang lambat **di produksi**, bukan menebak.
+**Effort:** M · **P1** · **Depends:** Q13
+
+**Langkah**
+- [ ] Middleware Elysia `onRequest`/`onAfterResponse`: ukur durasi, log `{method, path, status, ms, requestId, dbMs}` bila > ambang (mis. 300 ms) — JSON satu baris.
+- [ ] `X-Request-Id` (cuid2) di response + teruskan ke FE untuk korelasi error.
+- [ ] Instrumentasi query Drizzle: bungkus `db` dengan logger yang mencatat durasi & SQL (redact parameter sensitif).
+- [ ] Kirim log ke Vercel Log Drain / Axiom / Upstash; buat 1 dashboard p95 per route.
+- [ ] Tandai N+1 otomatis: kalau > 10 query dalam 1 request → log warning.
+
+**DoD**
+- [ ] Bisa jawab "endpoint mana p95 > 500 ms hari ini" dari dashboard.
+- [ ] Ada minimal 1 temuan nyata yang diperbaiki dari hasil tracing.
+
+---
+
+### Quest 32 — Pantau kecepatan pengguna asli (RUM)
+**Tujuan:** Lighthouse bukan user nyata; butuh data lapangan.
+**Effort:** M · **P2** · **Depends:** Q31
+
+**Langkah**
+- [ ] Pasang `web-vitals` (LCP, INP, CLS, TTFB, FCP) di `main.tsx` → kirim `navigator.sendBeacon('/metrics', ...)`.
+- [ ] Backend `/metrics`: validasi, agregasi harian (tabel `web_vitals` atau Upstash), simpan p50/p75/p95 per route.
+- [ ] Tampilkan ringkasan di dashboard admin (halaman kecil, read-only).
+- [ ] Tetapkan budget: LCP p75 < 2,5 s · INP p75 < 200 ms · CLS p75 < 0,1.
+
+**DoD**
+- [ ] Data RUM masuk dari device nyata (cek ≥ 20 sample).
+- [ ] Laporan mingguan otomatis (cron) berisi pelanggaran budget.
+
+---
+
+### Quest 33 — Cek PageSpeed/Lighthouse + budget CI
+**Tujuan:** regresi performa ketahuan sebelum merge.
+**Effort:** S · **P1** · **Depends:** Q00, Q22
+
+**Langkah**
+- [ ] Jalankan `pagespeed.web.dev` untuk URL production (mobile + desktop), simpan skor di `docs/baseline/BASELINE.md`.
+- [ ] Pasang **Lighthouse CI** (GitHub Action) untuk PR: assert `performance ≥ 90`, `LCP ≤ 2,5 s`, `CLS ≤ 0,1`, `TBT ≤ 200 ms` pada 4 halaman kunci.
+- [ ] Assert ukuran bundle (entry < 250 KB gzip) via `bundlesize`/`size-limit`.
+- [ ] Publikasikan skor sebelum/sesudah tiap fase di README (badge).
+
+**DoD**
+- [ ] CI merah kalau performa turun melewati budget (uji dengan commit dummy).
+- [ ] Skor mobile production ≥ 90 (atau alasan terdokumentasi).
+
+---
+
+### Quest 34 — Uji di perangkat "kentang"
+**Tujuan:** pengalaman nyata di HP murah / jaringan jelek.
+**Effort:** S · **P1** · **Depends:** Q22, Q14
+
+**Langkah**
+- [ ] Chrome DevTools: CPU throttle **4×–6×** + Network **Slow 3G / Fast 3G**; catat FCP, LCP, INP, jumlah long task.
+- [ ] Uji di Android low-end nyata (RAM 2–3 GB) atau emulator; cek memori & scroll reader (bagian paling berat).
+- [ ] Uji di browser lama/WebView (Cloudinary `f_auto` sudah menangani format; pastikan fallback JPG jalan).
+- [ ] Uji mode hemat data (`Save-Data: on`) → pastikan tidak mengunduh hero besar.
+- [ ] Uji offline/putus koneksi di tengah baca → tidak ada layar putih, ada pesan jelas.
+
+**DoD**
+- [ ] Halaman baca chapter 5000 kata tetap responsif (scroll ≥ 45 fps) di throttle 4×.
+- [ ] Tidak ada long task > 200 ms pada first load.
+
+---
+
+## 7. Peta 33 item permintaan → Quest
+
+| # | Permintaan | Quest |
+|---|---|---|
+| 1 | Skeleton loading | Q14 |
+| 2 | Update UI sebelum server jawab | Q15 |
+| 3 | Cegah re-render | Q16 |
+| 4 | Stream jawaban AI per token | Q30 (blocked) |
+| 5 | Debounce search & autocomplete | Q17 |
+| 6 | Virtualize list panjang | Q18 |
+| 7 | Gambar jadi WebP/AVIF | Q20 |
+| 8 | Kecilkan sesuai ukuran tampil | Q21 |
+| 9 | Lazy load gambar bawah layar | Q22 |
+| 10 | Gambar paling atas jangan lazy | Q22 |
+| 11 | File statis lewat CDN | Q23 |
+| 12 | Render di server | Q27 |
+| 13 | Split JS per halaman | Q19 |
+| 14 | Cache browser untuk file statis | Q23 |
+| 15 | Script pihak ketiga dimulai belakangan | Q26 |
+| 16 | Self-host font, batasi ketebalan | Q24 |
+| 17 | Hapus dependency tak terpakai | Q03 |
+| 18 | Kompres Brotli/Gzip | Q25 |
+| 19 | Cegah API call dobel | Q09 |
+| 20 | Paginasi hasil API | Q08 |
+| 21 | Load balancer kalau perlu | Q29 |
+| 22 | Request independen paralel | Q10 |
+| 23 | Timeout untuk API eksternal | Q11 |
+| 24 | Tugas lambat ke background job | Q28 |
+| 25 | Perbaiki N+1 query | Q06 |
+| 26 | Index query yang sering | Q07 |
+| 27 | Select kolom seperlunya | Q05 |
+| 28 | Connection pooling | Q13 |
+| 29 | Cache pakai Redis | Q12 |
+| 30 | Trace request lambat | Q31 |
+| 31 | Pantau kecepatan user asli | Q32 |
+| 32 | Cek PageSpeed | Q33 |
+| 33 | Tes di komputer/HP kentang | Q34 |
+| + | Hapus `paragraph_comments` | Q01 |
+| + | Hapus `reading_progress`, pakai lastChapter | Q02 |
+
+---
+
+## 8. Bug lain yang ditemukan saat audit (di luar 33 item)
+
+| ID | Bug | Dampak | Saran |
+|---|---|---|---|
+| BUG-01 | `0001_search_and_library_optimization.sql` tidak ada di `_journal.json` (index-nya **ada** di DB, tapi tidak reproducible di environment baru) | Deploy/staging baru kehilangan index | Q07 |
+| BUG-02 | Locale `da.json` & `no.json` tidak di-import | Bahasa Denmark/Norwegia tidak bisa dipilih | Q03 |
+| BUG-03 | Broadcast notif pakai `userId='all'` (melanggar FK `users.id`) + `markAsRead` filter `userId` | Broadcast kemungkinan error / tidak pernah terbaca user | Q28 |
+| BUG-04 | `books.viewCount` tidak pernah di-increment | Statistik & badge "view" bohong | Q28 |
+| BUG-05 | `LibraryItem.lastChapterId` vs `lastChapterRead` | Tombol lanjut baca salah chapter | Q02, Q04 |
+| BUG-06 | `books.id` tanpa default cuid2 (chapter punya) | Bergantung pada scan manual di `createBook` | Q06 |
+| BUG-07 | `getBookById` mengirim seluruh isi chapter | Payload besar, lambat di jaringan jelek | Q05 |
+| BUG-08 | Rate limit `elysia-rate-limit` in-memory | Tidak efektif kalau multi-instance | Q29 |
+| BUG-09 | Logic paginasi diduplikasi di 5+ halaman | Bug diperbaiki 5× | Q08 |
+| BUG-10 | Dua lockfile (`bun.lock` + `package-lock.json`) | Build tidak deterministik | Q03 |
+| BUG-11 | `Nunito` dideklarasikan tapi tidak dimuat | Konsistensi tipografi hilang | Q24 |
+| BUG-12 | `.chaos-sandbox/` = clone repo 125 MB di dalam repo | Repo & disk bengkak | Q03 |
+| BUG-13 | **5 cover buku disimpan base64 di DB** (4,71 MB dari 4,75 MB payload) | Home page 4,5 MiB, p95 2,5 s | Q20 |
+| BUG-14 | `bun run build` **gagal** karena error TS di `Toast.tsx` | Deploy tidak mungkin | ✅ fixed di Q00 |
+
+---
+
+## 9. Keputusan yang saya butuh dari Sky
+
+1. **Q30 — fitur AI:** mau dibuat? Kalau ya, pilih A (recap chapter), B (rekomendasi), atau C (chat asisten). Kalau tidak, saya tandai `N/A` dan hapus dari board.
+2. **Q27 — SSR:** bertahap (Step A dulu: meta & prerender publik) atau langsung Step C (migrasi React Router 7 framework mode + auth cookie)? Step C mengubah alur login.
+3. **Q12/Q28 — infrastruktur tambahan:** boleh pakai Upstash (Redis + QStash, free tier) atau harus tetap 100% Vercel/DB saja?
+4. **Q29 — target deploy:** tetap Vercel, atau ada rencana pindah VPS (Dockerfile port 7860)?
+5. **Urutan:** mulai dari Sprint 1 (Q00–Q04) sekarang, atau lompat dulu ke yang paling terlihat (Q14 skeleton + Q20 gambar)?
+
+---
+
+## 10. Cara pakai file ini
+
+- Kerjakan **per quest**, satu quest = satu PR/commit dengan judul `quest-XX: <tujuan>`.
+- Jangan gabung quest besar (bikin rollback sulit). Q01–Q04 aman digabung kalau ingin cepat.
+- Setiap PR wajib mengisi bagian DoD (centang) + menambah baris di `docs/baseline/BASELINE.md` kalau menyentuh performa.
+- Urutan ketergantungan: `Q00 → (Q01,Q02) → Q03 → Q04 → Q09 → Q10/Q11 → Q05 → Q06 → Q07 → Q08 → Q12 → Q13`, lalu frontend `Q14 → Q15 → Q16`, `Q19 → Q23 → Q25`, `Q20 → Q21 → Q22 → Q33/Q34`.

@@ -1,0 +1,158 @@
+{
+ "success": true,
+ "message": "success",
+ "data": {
+  "books": [
+   {
+    "id": "book-4",
+    "title": "Lord of the Mysteries",
+    "author": "爱潜水的乌贼",
+    "description": "With the rising tide of steam power and machinery, who can come close to being a…<TRUNCATED 798 chars>",
+    "cover": "https://m.media-amazon.com/images/I/81w+a3V3abL._SL1500_.jpg",
+    "category": "Mystery",
+    "fileUrl": null,
+    "viewCount": 75300,
+    "likeCount": 5152,
+    "createdAt": "2026-05-06T00:00:00.000Z"
+   },
+   {
+    "id": "book-2",
+    "title": "omniscient reader's viewpoint",
+    "author": "Sing Shong",
+    "description": "Kim Dokja does not consider himself the protagonist of his own life. Befitting t…<TRUNCATED 1060 chars>",
+    "cover": "https://tse4.mm.bing.net/th/id/OIP.flm6X2du0HdLm4VsX9lTvgHaKe?rs=1&pid=ImgDetMain&o=7&rm=3",
+    "category": "Fantasy",
+    "fileUrl": null,
+    "viewCount": 0,
+    "likeCount": 3,
+    "createdAt": "2026-05-06T14:17:47.003Z"
+   },
+   {
+    "id": "book-5",
+    "title": "Shadow Slave",
+    "author": "Guiltythree",
+    "description": "Growing up in poverty, Sunny never expected anything good from life. However, ev…<TRUNCATED 409 chars>",
+    "cover": "https://th.bing.com/th/id/OIP.lXKDunV6lggitggV2pDkbQHaLR?w=202&h=308&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3",
+    "category": "Fantasy",
+    "fileUrl": null,
+    "viewCount": 1,
+    "likeCount": 2,
+    "createdAt": "2026-05-07T05:07:52.995Z"
+   },
+   {
+    "id": "book-6",
+    "title": "Reverend Insanity",
+    "author": "Gu Zhen Ren",
+    "description": "With his Three Fundamental Views* unrighteous, the demon is reborn.\r\nAn old drea…<TRUNCATED 859 chars>",
+    "cover": "https://tse2.mm.bing.net/th/id/OIP.QOGYanezua1_iQ9bu16qzAAAAA?pid=ImgDet&w=184&h=262&c=7&dpr=1,3&o=7&rm=3",
+    "category": "Mystery",
+    "fileUrl": null,
+    "viewCount": 0,
+    "likeCount": 1,
+    "createdAt": "2026-05-08T01:02:57.284Z"
+   },
+   {
+    "id": "book-7",
+    "title": "Classroom of the Elite (year 1)",
+    "author": "Shōgo Kinugasa",
+    "description": "From the outside, attending the Tokyo Metropolitan Advanced Nurturing High Schoo…<TRUNCATED 567 chars>",
+    "cover": "https://cdn2.penguin.com.au/covers/400/9781642751376.jpg",
+    "category": "school",
+    "fileUrl": null,
+    "viewCount": 0,
+    "likeCount": 1,
+    "createdAt": "2026-05-09T12:40:13.132Z"
+   },
+   {
+    "id": "book-12",
+    "title": "METRO 2033",
+    "author": "Dmitry Glukhovsky",
+    "description": "In 2013, a nuclear war forced a large amount of Moscow's surviving population to…<TRUNCATED 757 chars>",
+    "cover": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEBLAEsAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKC…<TRUNCATED 21739 chars>",
+    "category": "Fiksi",
+    "fileUrl": null,
+    "viewCount": 0,
+    "likeCount": 0,
+    "createdAt": "2026-05-13T07:36:50.967Z"
+   },
+   {
+    "id": "book-13",
+    "title": "METRO 2034",
+    "author": "Dmitry Glukhovsky",
+    "description": "It's the year 2034. From the events that started and ended in VDNKh Station, not…<TRUNCATED 917 chars>",
+    "cover": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAUFBQoHCgoKCg0WEBANEBAcF…<TRUNCATED 115811 chars>",
+    "category": "Fiksi",
+    "fileUrl": null,
+    "viewCount": 0,
+    "likeCount": 0,
+    "createdAt": "2026-05-13T07:38:13.633Z"
+   },
+   {
+    "id": "book-14",
+    "title": "METRO 2035",
+    "author": "Dmitry Glukhovsky",
+    "description": "By 2035, the strange world of Glukhovsky's post-apocalyptic Moscow Metro has cha…<TRUNCATED 805 chars>",
+    "cover": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxMSEhUTExMWFRUXGBgXF…<TRUNCATED 9323 chars>",
+    "category": "Fiksi",
+    "fileUrl": null,
+    "viewCount": 0,
+    "likeCount": 0,
+    "createdAt": "2026-05-13T07:43:07.186Z"
+   },
+   {
+    "id": "book-16",
+    "title": "Fish Goreng",
+    "author": "IG_MAN",
+    "description": ".ikjunbhvytcrxezwsxrdtfgyhuji ikan",
+    "cover": "data:image/webp;base64,UklGRko1EQBXRUJQVlA4TD41EQAvNwQLAc1AbNtIkoQ64LeUf8BV1d2XQ…<TRUNCATED 1503627 chars>",
+    "category": "Thriller",
+    "fileUrl": null,
+    "viewCount": 0,
+    "likeCount": 2,
+    "createdAt": "2026-05-18T03:15:34.502Z"
+   },
+   {
+    "id": "book-17",
+    "title": "aufa is real",
+    "author": "Aufa Rfif",
+    "description": "aufa sang petualang",
+    "cover": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAYGBgYHBgcICAcKCwoLCg8OD…<TRUNCATED 249783 chars>",
+    "category": "Action",
+    "fileUrl": null,
+    "viewCount": 0,
+    "likeCount": 2,
+    "createdAt": "2026-05-19T09:08:52.180Z"
+   },
+   {
+    "id": "book-18",
+    "title": "LOTM",
+    "author": "sing som",
+    "description": "hgyjfthdhtdthshhfhfkkh",
+    "cover": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAwAAAAVgCAYAAAD4pTruAAA7RWNhQlgAAD…<TRUNCATED 2821162 chars>",
+    "category": "Guide",
+    "fileUrl": null,
+    "viewCount": 0,
+    "likeCount": 0,
+    "createdAt": "2026-05-20T12:08:10.459Z"
+   },
+   {
+    "id": "book-19",
+    "title": "I HAVE NO MOUTH & I MUST SCREAM",
+    "author": "Harlan Ellison",
+    "description": "\"I Have No Mouth and I Must Scream\" by Harlan Ellison is a bleak sci-fi horror s…<TRUNCATED 520 chars>",
+    "cover": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxMTEhUTExMWFhUWGB8bG…<TRUNCATED 18279 chars>",
+    "category": "Sci-fi",
+    "fileUrl": null,
+    "viewCount": 0,
+    "likeCount": 1,
+    "createdAt": "2026-06-07T06:34:18.871Z"
+   }
+  ],
+  "pagination": {
+   "page": 1,
+   "limit": 12,
+   "total": 12,
+   "totalPages": 1
+  }
+ }
+}
