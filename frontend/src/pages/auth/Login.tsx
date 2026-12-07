@@ -3,6 +3,7 @@ import api from "../../api/axios";
 import "./Login.css";
 import { useTranslation } from 'react-i18next';
 import { useToastContext } from '../../context/ToastContext';
+import { useAuthStore } from '../../store/authstore';
 import { Mail, Lock, Eye, EyeOff, Sparkles, Heart, ArrowRight } from "lucide-react";
 
 // NOTE: These login quotes are language-tagged for localized display
@@ -81,8 +82,8 @@ export default function Login() {
 
       if (response.data.success) {
         const { token, user } = response.data.data;
-        localStorage.setItem("token", token);
-        localStorage.setItem("user", JSON.stringify(user));
+        // Satu pintu penulisan sesi (Quest 09)
+        useAuthStore.getState().setAuth(token, user);
 
         toast.success(t('toast.Login-success'));
         setTimeout(() => {

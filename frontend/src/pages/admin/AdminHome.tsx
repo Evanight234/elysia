@@ -42,21 +42,23 @@ export default function AdminHome() {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const usersRes = await api.get('/admin/users')
-                const userList: UserStat[] = usersRes.data.data || []
+                // Tiga request ini independen → jalankan paralel, bukan berurutan (Quest 10)
+                const [usersRes, booksRes, recRes] = await Promise.all([
+                    api.get('/admin/users', { params: { limit: 100 } }),
+                    api.get('/books'),
+                    api.get('/recommendations'),
+                ])
+
+                const userPage = usersRes.data.data
+                const userList: UserStat[] = userPage?.items || []
                 setAllUsers(userList)
 
-                const booksRes = await api.get('/books')
-                const bookCount = (booksRes.data.data || []).length
-
-                const recRes = await api.get('/recommendations')
-                const recCount = (recRes.data.data || []).length
-
                 setStats({
-                    totalUsers: userList.length,
-                    totalBooks: bookCount,
+                    // total dari paginasi, bukan dari panjang halaman (Quest 08)
+                    totalUsers: userPage?.pagination?.total ?? userList.length,
+                    totalBooks: (booksRes.data.data || []).length,
                     totalNotifs: 0,
-                    totalRecs: recCount,
+                    totalRecs: (recRes.data.data || []).length,
                 })
             } catch (err) {
                 console.error('Failed to fetch admin home data:', err)

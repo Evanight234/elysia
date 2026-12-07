@@ -33,7 +33,7 @@ export default function Home() {
       const activeLimit = currentLimit ?? paginationLimit
       const res = await api.get(`/books/paginated?page=${page}&limit=${activeLimit}`)
       const data = res.data.data
-      setBooks(data.books || [])
+      setBooks(data.items || [])
       setPagination(data.pagination)
     } catch (err) {
       console.error('Failed to fetch books:', err)

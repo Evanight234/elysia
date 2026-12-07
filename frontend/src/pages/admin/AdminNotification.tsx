@@ -52,8 +52,9 @@ export default function AdminNotification() {
     const fetchUsers = async () => {
         try {
             setLoadingUsers(true)
-            const res = await api.get('/admin/users')
-            setUsers((res.data.data || []).filter((u: UserData) => u.role === 'USER'))
+            // limit 100: dropdown penerima; paginasi penuh menyusul di Q08b
+            const res = await api.get('/admin/users', { params: { limit: 100 } })
+            setUsers((res.data.data?.items || []).filter((u: UserData) => u.role === 'USER'))
         } catch (err) {
             console.error('Failed to fetch users:', err)
         } finally {
@@ -66,8 +67,8 @@ export default function AdminNotification() {
             if (showRefresh) setRefreshing(true)
             else setLoadingHist(true)
             // GET /admin/notifications → semua notif yang pernah dikirim
-            const res = await api.get('/admin/notifications')
-            setSentNotifs(res.data.data || [])
+            const res = await api.get('/admin/notifications', { params: { limit: 100 } })
+            setSentNotifs(res.data.data?.items || [])
         } catch (err) {
             console.error('Failed to fetch history:', err)
         } finally {

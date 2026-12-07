@@ -47,7 +47,7 @@ export const getBooksPaginated = async (page: number = 1, limit: number = 10): P
     const total = Number(countResult[0]?.total || 0)
 
     return {
-        books: data,
+        items: data,
         pagination: {
             page,
             limit,
@@ -143,7 +143,7 @@ export const searchBooksPaginated = async (query: string, page: number = 1, limi
     const total = Number(countResult[0]?.total || 0)
 
     return {
-        books: data,
+        items: data,
         pagination: {
             page,
             limit,

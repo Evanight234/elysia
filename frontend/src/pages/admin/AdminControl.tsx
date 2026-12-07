@@ -19,6 +19,9 @@ export default function AdminUserControl() {
   const [deleteTarget, setDeleteTarget] = useState<UserData | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalUsers, setTotalUsers] = useState(0)
+  const [counts, setCounts] = useState({ user: 0, admin: 0 })
 
   // Reset page when paginationLimit changes
   useEffect(() => {
@@ -26,29 +29,32 @@ export default function AdminUserControl() {
   }, [paginationLimit])
     const { t } = useTranslation()
     const { toast } = useToastContext()
-    useEffect(() => { fetchUsers() }, [])
 
-  const fetchUsers = async () => {
-    try {
-      setLoading(true)
-      const res = await api.get('/admin/users')
-      setUsers(res.data.data || [])
-    } catch (err) {
-      console.error('failed to fetch users', err)
-    } finally {
-      setLoading(false)
+  // Server-side pagination + pencarian (Quest 08): tabel tidak lagi memuat
+  // seluruh user lalu memotong di browser.
+  useEffect(() => {
+    let cancelled = false
+    const run = async () => {
+      try {
+        setLoading(true)
+        const res = await api.get('/admin/users', {
+          params: { page, limit: paginationLimit, q: search || undefined },
+        })
+        if (cancelled) return
+        const data = res.data.data
+        setUsers(data?.items || [])
+        setTotalPages(Math.max(1, data?.pagination?.totalPages || 1))
+        setTotalUsers(data?.pagination?.total || 0)
+        setCounts({ user: data?.counts?.user || 0, admin: data?.counts?.admin || 0 })
+      } catch (err) {
+        console.error('failed to fetch users', err)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
     }
-  }
-
-  const filtered = users.filter(u =>
-    u.name.toLowerCase().includes(search.toLowerCase()) ||
-    u.email.toLowerCase().includes(search.toLowerCase())
-  )
-  const userCount = users.filter(u => u.role === 'USER').length
-  const adminCount = users.filter(u => u.role === 'ADMIN').length
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / paginationLimit))
-  const paginatedUsers = filtered.slice((page - 1) * paginationLimit, page * paginationLimit)
+    run()
+    return () => { cancelled = true }
+  }, [page, paginationLimit, search])
 
   const goToPage = (pageNumber: number) => {
     if (pageNumber < 1 || pageNumber > totalPages) return
@@ -82,6 +88,12 @@ export default function AdminUserControl() {
       setDeleting(true)
       await api.delete(`/admin/users/${deleteTarget.id}`)
       setUsers(prev => prev.filter(u => u.id !== deleteTarget.id))
+      setTotalUsers(prev => Math.max(0, prev - 1))
+      setCounts(prev => ({
+        ...prev,
+        user: Math.max(0, prev.user - (deleteTarget.role === 'USER' ? 1 : 0)),
+        admin: Math.max(0, prev.admin - (deleteTarget.role === 'ADMIN' ? 1 : 0)),
+      }))
       setDeleteTarget(null)
       toast.success(t('admin.deleteConfirm'))
     } catch (err: any) {
@@ -106,7 +118,7 @@ export default function AdminUserControl() {
           <div className="admin-stat-icon">
             <Users size={20} />
           </div>
-          <div className="admin-stat-value">{loading ? '...' : userCount}</div>
+          <div className="admin-stat-value">{loading ? '...' : counts.user}</div>
           <div className="admin-stat-label">{t('admin.accountUser')}</div>
         </div>
 
@@ -114,7 +126,7 @@ export default function AdminUserControl() {
           <div className="admin-stat-icon" style={{ background: '#dbeafe', color: '#1d4ed8' }}>
             <Users size={20} />
           </div>
-          <div className="admin-stat-value">{loading ? '...' : adminCount}</div>
+          <div className="admin-stat-value">{loading ? '...' : counts.admin}</div>
           <div className="admin-stat-label">{t('admin.accountAdmin')}</div>
         </div>
 
@@ -122,7 +134,7 @@ export default function AdminUserControl() {
           <div className="admin-stat-icon" style={{ background: '#d1fae5', color: '#059669' }}>
             <Users size={20} />
           </div>
-          <div className="admin-stat-value">{loading ? '...' : users.length}</div>
+          <div className="admin-stat-value">{loading ? '...' : counts.user + counts.admin}</div>
           <div className="admin-stat-label">{t('admin.totalAccounts')}</div>
         </div>
       </div>
@@ -149,7 +161,7 @@ export default function AdminUserControl() {
         <div className="admin-table-header">
           <h2>{t('admin.allUsers')}</h2>
           <span style={{ fontSize: '0.82rem', color: '#d1a0b8' }}>
-            {filtered.length} {t('admin.found')}
+            {totalUsers} {t('admin.found')}
           </span>
         </div>
 
@@ -158,7 +170,7 @@ export default function AdminUserControl() {
             <Loader2 size={28} className="spin" />
             <p style={{ marginTop: '0.5rem', color: '#d1a0b8' }}>{t('common.loading')}...</p>
           </div>
-        ) : filtered.length === 0 ? (
+        ) : users.length === 0 ? (
           <div className="admin-empty">
             {search ? `${t('admin.empty-user')} "${search}"` : t('common.noUsers')}
           </div>
@@ -173,7 +185,7 @@ export default function AdminUserControl() {
               </tr>
             </thead>
             <tbody>
-              {paginatedUsers.map(user => (
+              {users.map(user => (
                 <tr key={user.id}>
                   <td data-label={t('settings.user')}>
                     <div className="admin-user-cell">
@@ -215,13 +227,13 @@ export default function AdminUserControl() {
         )}
       </div>
 
-      {filtered.length > 0 && (
+      {totalUsers > 0 && (
         <div className="pagination-container">
           <div className="pagination-info">
             {t("admin.showingAccounts", {
-              from: (page - 1) * paginationLimit + 1,
-              to: Math.min(page * paginationLimit, filtered.length),
-              total: filtered.length,
+              from: totalUsers > 0 ? (page - 1) * paginationLimit + 1 : 0,
+              to: Math.min(page * paginationLimit, totalUsers),
+              total: totalUsers,
             })}
           </div>
           <div className="pagination-controls">

@@ -6,6 +6,7 @@ import api from '../../api/axios';
 import { useTranslation } from 'react-i18next';
 import { useToastContext } from '../../context/ToastContext';
 import { useSidebarState } from '../../hooks/useSidebarState';
+import { useAuthStore } from '../../store/authstore';
 
 export default function Profile() {
   const { t } = useTranslation();
@@ -74,7 +75,7 @@ export default function Profile() {
 
       // Update state user di localStorage juga (opsional, untuk sesi ini)
       const updatedUser = { ...user, avatar: newAvatarUrl }
-      localStorage.setItem('user', JSON.stringify(updatedUser))
+      useAuthStore.getState().setUser(updatedUser)
 
       setAvatar(newAvatarUrl)
       setPreviewUrl('')

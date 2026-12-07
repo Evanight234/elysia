@@ -31,16 +31,17 @@ export interface Pagination {
   totalPages: number
 }
 
-/** List generik: `items` untuk endpoint baru, `books` khusus katalog. */
+/**
+ * Bentuk tunggal untuk SEMUA list endpoint (Quest 08).
+ * Sebelumnya katalog memakai `books`, endpoint lain memakai `items`.
+ */
 export interface Paged<T> {
   items: T[]
   pagination: Pagination
 }
 
-export interface BookPage {
-  books: BookSummary[]
-  pagination: Pagination
-}
+/** @deprecated gunakan `Paged<BookSummary>`; dipertahankan agar import lama tidak pecah. */
+export type BookPage = Paged<BookSummary>
 
 // ── Auth & user ──────────────────────────────────────────────────────────
 export interface UserDTO {
@@ -56,6 +57,11 @@ export interface UserDTO {
 export interface AuthResult {
   token: string
   user: UserDTO
+}
+
+/** `GET /admin/users` — dipaginasi + jumlah per role (stat card tidak boleh ikut terpotong halaman). */
+export type AdminUserPage = Paged<ServerRow<AdminUserRow>> & {
+  counts: { user: number; admin: number; total: number }
 }
 
 /** Baris user di panel admin (kolom yang benar-benar dipilih route /admin/users). */
@@ -204,7 +210,7 @@ export interface LikeResult {
 // setelah di-serialize. Tipe di bawah membuat backend tetap type-checked
 // terhadap kontrak yang sama tanpa memaksa konversi manual di setiap service.
 export type ServerRow<T> = Omit<T, 'createdAt'> & { createdAt: Date }
-export type ServerBookPage = { books: ServerRow<BookSummary>[]; pagination: Pagination }
+export type ServerBookPage = Paged<ServerRow<BookSummary>>
 export type ServerChapterRow = Omit<ChapterRecord, 'createdAt'> & { createdAt: Date }
 /** Chapter tanpa `content` — dipakai daftar chapter di halaman detail buku. */
 export type ServerChapterSummary = Omit<ChapterSummary, 'createdAt'> & { createdAt: Date }

@@ -2,6 +2,7 @@ import './App.css'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import axios from 'axios'
+import { useAuthStore } from './store/authstore'
 import Register from './pages/auth/Register'
 import Login from './pages/auth/Login'
 import ForgetPassword from './pages/auth/ForgetPassword'
@@ -22,71 +23,73 @@ import AboutElysia from './pages/users/AboutElysia'
 import AdminAboutElysia from './pages/admin/AboutElysia'
 
 
-// ── Bersihkan token tapi jaga avatar & bahasa ─────────────
-function clearAuth() {
-  const keep: { key: string; value: string }[] = []
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)
-    if (key && (key.startsWith('avatar_') || key === 'elysiaapp_lang')) {
-      keep.push({ key, value: localStorage.getItem(key) || '' })
-    }
-  }
-  localStorage.clear()
-  keep.forEach(({ key, value }) => localStorage.setItem(key, value))
-}
-
 function getUserRole(): 'ADMIN' | 'USER' | null {
-  try {
-    const user = localStorage.getItem('user')
-    return user ? JSON.parse(user).role : null
-  } catch {
-    return null
-  }
+  return useAuthStore.getState().user?.role ?? null
 }
 
-// ── Hook: verifikasi token ke backend ─────────────────────
+// ── Verifikasi token: SATU request untuk seluruh aplikasi (Quest 09) ──
+// Sebelumnya setiap guard punya hook sendiri sehingga /auth/me dipanggil 4x
+// pada satu page load. Sekarang hasilnya di-cache per token (60 detik) dan
+// request yang bersamaan digabung jadi satu promise.
+const AUTH_TTL_MS = 60_000
+let authCache: { token: string; at: number; valid: boolean } | null = null
+let authInflight: { token: string; promise: Promise<boolean> } | null = null
+
+async function verifyToken(): Promise<boolean> {
+  const token = localStorage.getItem('token')
+  if (!token) {
+    authCache = null
+    return false
+  }
+
+  if (authCache && authCache.token === token && Date.now() - authCache.at < AUTH_TTL_MS) {
+    return authCache.valid
+  }
+  if (authInflight && authInflight.token === token) return authInflight.promise
+
+  const promise = (async () => {
+    try {
+      const apiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:7860').replace(/\/+$/, '')
+      const res = await axios.get(`${apiUrl}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+
+      if (res.data.success) {
+        // Simpan versi terbaru user supaya halaman yang membaca localStorage ikut segar
+        useAuthStore.getState().setUser(res.data.data)
+        authCache = { token, at: Date.now(), valid: true }
+        return true
+      }
+      useAuthStore.getState().logout()
+      authCache = { token, at: Date.now(), valid: false }
+      return false
+    } catch {
+      useAuthStore.getState().logout()
+      authCache = { token, at: Date.now(), valid: false }
+      return false
+    } finally {
+      authInflight = null
+    }
+  })()
+
+  authInflight = { token, promise }
+  return promise
+}
+
 function useAuthCheck() {
-  const [checked, setChecked] = useState(false)
-  const [valid, setValid] = useState(false)
+  const [state, setState] = useState({ checked: false, valid: false })
 
   useEffect(() => {
-    const verify = async () => {
-      const token = localStorage.getItem('token')
-
-      if (!token) {
-        setValid(false)
-        setChecked(true)
-        return
-      }
-
-      try {
-        const apiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:7860').replace(/\/+$/, '')
-        const res = await axios.get(
-          `${apiUrl}/auth/me`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        )
-
-        if (res.data.success) {
-          // Refresh data user dari backend supaya selalu up to date
-          localStorage.setItem('user', JSON.stringify(res.data.data))
-          setValid(true)
-        } else {
-          clearAuth()
-          setValid(false)
-        }
-      } catch {
-        // Token invalid / expired → paksa logout
-        clearAuth()
-        setValid(false)
-      } finally {
-        setChecked(true)
-      }
+    let alive = true
+    verifyToken().then((valid) => {
+      if (alive) setState({ checked: true, valid })
+    })
+    return () => {
+      alive = false
     }
-
-    verify()
   }, [])
 
-  return { checked, valid }
+  return state
 }
 
 // ── Loading screen ────────────────────────────────────────

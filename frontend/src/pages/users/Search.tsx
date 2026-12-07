@@ -45,7 +45,7 @@ export default function Search() {
       });
       if (controller.signal.aborted) return
       const data = res.data.data;
-      setResults(data.books || []);
+      setResults(data.items || []);
       setPagination(data.pagination);
     } catch (err: any) {
       if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {

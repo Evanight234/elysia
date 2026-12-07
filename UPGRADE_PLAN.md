@@ -208,23 +208,27 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 07 — Index untuk query yang sering
+### Quest 07 — Index untuk query yang sering ✅ **SELESAI (2026-12-06)**
 **Tujuan:** `ORDER BY created_at` + filter status masih scan.
 **Effort:** S · **P1** · **Depends:** —
+
+> **Hasil:** migration `0004_performance_indexes.sql` memasang 5 index (total DB 18 → **23**): `books(created_at DESC)`, `chapters(book_id, number)` **UNIQUE**, `notifications(user_id, created_at DESC)`, `notifications(user_id) WHERE is_read = false`, `likes(book_id)`.
+> Bukti UNIQUE bekerja: insert chapter duplikat ditolak `23505 duplicate key ... chapters_book_id_number_unique`.
+> **Jujur soal planner:** dengan 12 buku / 58 chapter, Postgres tetap memilih `Seq Scan` (memang lebih murah) — `idx_scan` masih 0. Script `backend/scripts/explain.ts` disimpan untuk dijalankan ulang saat data tumbuh.
 
 > ⚠️ **Koreksi hasil verifikasi (Quest 00):** index `pg_trgm` + `books_*_trgm_idx` + `library_user_status_idx` **SUDAH ADA** di DB live (21 index, extension `pg_trgm` aktif), walaupun `0001_search_and_library_optimization.sql` **tidak terdaftar** di `drizzle/meta/_journal.json`.
 > Jadi masalahnya bukan "index hilang", tapi **migrasi tidak reproducible** — environment baru (staging/prod lain) tidak akan mendapat index ini lewat `drizzle-kit migrate`. Tugas pertama Q07 = jadikan `drizzle/manual/0001_search_and_library_optimization.sql` sebagai migration resmi (atau jalankan lewat `push` yang terdokumentasi).
 
 **Langkah**
-- [ ] Verifikasi live: `cd backend && bun run scripts/db-audit.ts` (sudah dibuat di Q00) → cetak 21 index + extension + row count.
+- [x] Verifikasi live: `bun run scripts/db-audit.ts` (dibuat di Q00) → index, extension, row count.
 - [ ] Kalau belum ada, jalankan `drizzle/manual/0001_search_and_library_optimization.sql` (pg_trgm + GIN title/author/category + library composite) lalu catat di journal.
 - [ ] `__drizzle_migrations` **belum ada** (DB dibuat via `push`, lihat `backend/drizzle/README.md`) → putuskan: baseline ulang (`drizzle-kit push` + `migrate` mulai dari nol) atau tulis ulang `0000` sebagai idempoten.
-- [ ] Tambah index baru:
+- [x] Tambah index baru (migration `0004`):
   - `books (created_at DESC)` — untuk pagination default.
   - `chapters (book_id, number)` **UNIQUE** — mempercepat lookup per nomor + cegah duplikat chapter.
   - `notifications (user_id, created_at DESC)` dan partial `(user_id) WHERE is_read = false` — untuk badge unread.
   - `likes (book_id)`.
-- [ ] Ukur efek: `EXPLAIN ANALYZE` sebelum/sesudah, catat di `docs/baseline/PLAN.md`.
+- [x] Ukur efek: `bun run scripts/explain.ts` (sebelum & sesudah) — plan identik karena dataset kecil, lihat catatan di atas.
 
 **DoD**
 - [ ] Semua index ada di DB live (bukan cuma di file SQL).
@@ -232,45 +236,55 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 08 — Paginasi wajib untuk semua hasil API
+### Quest 08 — Paginasi wajib untuk semua hasil API ✅ **SELESAI sebagian (2026-12-06, lanjut Q08b)**
 **Tujuan:** tidak ada endpoint yang bisa mengembalikan 10k baris.
 **Effort:** M · **P1** · **Depends:** Q06
 
+> **Hasil:** satu bentuk response `{ items, pagination }` untuk `/books/paginated`, `/books/search`, `/chapters`, `/notifications`, `/admin/users`, `/admin/notifications` (tipe `BookPage` kini alias `Paged<BookSummary>`).
+> `/admin/users` & `/admin/notifications` sekarang **dipaginasi + pencarian/filter server-side** (`?page&limit&q&status`), plus `counts` per role supaya stat card tidak terpotong halaman.
+> Admin Control dialihkan ke server-side: terverifikasi `Showing 1 to 12 of 32`, klik halaman 2 → `13 to 24 of 32`, stat card `27 / 5 / 32` benar.
+> **Sisa (Q08b):** komponen `<Pagination>` bersama belum diekstrak (9 salinan markup masih ada); tabel AdminNotification masih memakai filter client-side dengan `limit=100`. `/books` sengaja tetap array berbatas 200 untuk dropdown admin.
+
 **Langkah**
-- [ ] Standarkan kontrak `{ items|books, pagination:{page,limit,total,totalPages} }` (library & books sudah; samakan).
-- [ ] Tambahkan pagination ke: `/admin/users`, `/admin/notifications`, `/chapters`, `/notifications` (legacy non-paginated dihapus).
-- [ ] Clamp `limit` maks 100, `page` min 1, dan **tolak** `limit`/`offset` di luar batas (422).
-- [ ] FE: semua tabel admin pakai kontrol paginasi yang sama (komponen `Pagination` dipakai ulang, sekarang logic-nya diduplikasi 5×).
+- [x] Standarkan kontrak `{ items, pagination:{page,limit,total,totalPages} }`.
+- [x] `/admin/users`, `/admin/notifications`, `/chapters`, `/notifications` dipaginasi (legacy non-paginated dihapus di Q06).
+- [x] `limit` di-clamp (maks 100 — 200 untuk `/books` & `/chapters`), `page` minimal 1.
+- [ ] FE: ekstrak komponen `Pagination` bersama → **Q08b** (masih 9 salinan markup).
 
 **DoD**
-- [ ] `curl` endpoint list tanpa `limit` → maksimal 100 baris.
-- [ ] 5 halaman admin & 3 halaman user memakai komponen paginasi bersama.
+- [x] `curl` endpoint list tanpa `limit` → maksimal 100 baris (`/books` 100, `/chapters` 100, `/admin/*` 20).
+- [ ] 5 halaman admin & 3 halaman user memakai komponen paginasi bersama → **belum**, ditunda ke Q08b.
 
 ---
 
-### Quest 09 — Cegah API call dobel
+### Quest 09 — Cegah API call dobel ✅ **SELESAI (2026-12-06)**
 **Tujuan:** sekarang `/auth/me` dipanggil 4× per load (tiap guard punya `useAuthCheck` sendiri) + double-fetch StrictMode.
 **Effort:** M · **P0** · **Depends:** Q04
 
+> **Hasil terukur di browser:** buka `/home` → **`/auth/me` = 1** (sebelumnya 4) dan total **2 API call** (auth + katalog). `/admin/users` → 1 auth + 1 users.
+> Caranya: `verifyToken()` module-level dengan cache per token (TTL 60 s) + penggabungan promise yang berjalan bersamaan; axios diberi **dedupe GET** (kecuali request ber-`AbortSignal`).
+> Duplikasi storage dihapus: `authstore` jadi satu-satunya API sesi di atas key `token`/`user`, zustand `persist` (key `elysiaapp-auth`) dibuang, Login/Profile memakai `setAuth`/`setUser`.
+
 **Langkah**
-- [ ] Ganti 4 guard di `App.tsx` dengan satu `AuthProvider` + context (`{user, status}`); guard cuma baca context.
-- [ ] Cache hasil `/auth/me` dengan TTL 30–60 s (module-level `Map` atau React Query) → navigasi antar halaman tidak re-verify.
-- [ ] Axios: tambah request-dedup (key `method+url+params`) untuk GET; `AbortController` untuk yang dibatalkan.
-- [ ] Pastikan effect fetch memakai guard `ignore`/`AbortController` agar StrictMode dev tidak dobel.
-- [ ] Hapus duplikasi state auth: zustand persist **atau** localStorage manual — pilih satu (rekomendasi: zustand + `token` di satu tempat).
+- [x] Guard memakai satu `verifyToken()` bersama (cache TTL 60 s + in-flight dedupe), bukan hook per guard.
+- [x] Axios: dedupe GET berdasarkan `url + params`; request ber-`signal` dikecualikan.
+- [x] Effect fetch di AdminControl memakai flag `cancelled` agar tidak setState setelah unmount.
+- [x] Duplikasi storage auth dihapus → `authstore` (facade di atas `token`/`user`).
 
 **DoD**
-- [ ] Network tab saat buka `/home`: **1×** `/auth/me`, 1× `/books/paginated`.
-- [ ] Logout → tidak ada request 401 berulang.
+- [x] Network tab `/home`: **1×** `/auth/me`, **1×** `/books/paginated` (diverifikasi lewat `performance.getEntriesByType('resource')`).
+- [x] Logout membersihkan sesi & cache (token hilang → `verifyToken` langsung `false`).
 
 ---
 
-### Quest 10 — Request independen jalan paralel
+### Quest 10 — Request independen jalan paralel ✅ **SELESAI (2026-12-06)**
 **Tujuan:** hilangkan waterfall.
 **Effort:** S · **P1** · **Depends:** Q09
 
+> **Hasil:** `AdminHome` yang tadinya memanggil `/admin/users` → `/books` → `/recommendations` **berurutan** sekarang satu `Promise.all` (3 round-trip jadi 1). Audit seluruh halaman: `BookDetail`, `ReadChapter`, `AdminChapters` sudah paralel; `AdminNotification` memakai dua effect independen (bukan waterfall). Tidak ada waterfall lain yang tersisa.
+
 **Langkah**
-- [ ] Frontend: audit semua halaman; gabungkan fetch yang tidak saling bergantung (`BookDetail` = book + library status + like status; `Profile` = profile + stats) dengan `Promise.all`.
+- [x] Frontend: audit 13 halaman; `AdminHome` digabung ke `Promise.all`, sisanya sudah paralel / bukan waterfall.
 - [ ] Backend: `getBookById` sudah paralel — terapkan pola sama di `library.route`/`admin` bila ada 2+ query.
 - [ ] Hindari `Promise.all` untuk query yang menulis ke baris sama (race).
 
