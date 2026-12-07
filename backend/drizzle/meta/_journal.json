@@ -8,6 +8,20 @@
       "when": 1779718326129,
       "tag": "0000_silky_jack_murdock",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796604742287,
+      "tag": "0001_drop_paragraph_comments_and_reading_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796605002688,
+      "tag": "0002_fix_library_last_chapter_read_type",
+      "breakpoints": true
     }
   ]
 }

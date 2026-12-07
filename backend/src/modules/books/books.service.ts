@@ -1,5 +1,5 @@
 import { db } from "../../db";
-import { books } from "../../db/schema";
+import { books, library } from "../../db/schema";
 import { eq, ilike, or, and, count, sum, sql } from "drizzle-orm";
 import type { NewBook } from '../../db/schema'
 
@@ -42,15 +42,30 @@ export const getBookById = async (id: string, userId?: string) => {
     const [book] = await db.select().from(books).where(eq(books.id, id))
     if (!book) return null
 
-    const [bookChapters, isLiked] = await Promise.all([
+    const [bookChapters, isLiked, progressRows] = await Promise.all([
         db.select().from(chapters).where(eq(chapters.bookId, id)).orderBy(chapters.number),
         userId ? checkIsLiked(userId, id) : Promise.resolve(false),
+        userId
+            ? db
+                .select({ last: library.lastChapterRead })
+                .from(library)
+                .where(and(eq(library.userId, userId), eq(library.bookId, id)))
+                .limit(1)
+            : Promise.resolve([] as { last: number | null }[]),
     ])
+
+    // library.lastChapterRead is the single source of truth for reading progress
+    const rawLast = progressRows[0]?.last
+    const lastChapterRead = rawLast == null ? null : Number(rawLast)
 
     return {
         ...book,
-        chapters: bookChapters,
-        isLiked
+        chapters: bookChapters.map((ch) => ({
+            ...ch,
+            isRead: lastChapterRead !== null && ch.number <= lastChapterRead,
+        })),
+        isLiked,
+        lastChapterRead,
     }
 }
 
@@ -154,17 +169,13 @@ export const getChapterByNumber = async (bookId: string, chapterNum: number) => 
     if (!chapterData) return null
 
     // Split content into paragraphs for the frontend
-    const paragraphs = chapterData.content.split('\n').filter(p => p.trim() !== '').map((text, index) => ({
-        id: index + 1,
-        text,
-        comments: 0 // Placeholder
-    }))
+    const paragraphs = chapterData.content
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line !== '')
+        .map((text, index) => ({ id: index + 1, text }))
 
-    return {
-        ...chapterData,
-        paragraphs,
-        totalComments: 0 // Placeholder
-    }
+    return { ...chapterData, paragraphs }
 }
 
 // ── ADMIN ONLY ────────────────────────────────────────────────────────────

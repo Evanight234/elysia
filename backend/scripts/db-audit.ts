@@ -8,5 +8,17 @@ for (const r of idx as any[]) console.log(` ${String(r.tablename).padEnd(24)} ${
 const ext = await sql`select extname from pg_extension`
 console.log('EXTENSIONS:', (ext as any[]).map(e => e.extname).join(', '))
 
-const cnt = await sql`select (select count(*) from books) books, (select count(*) from chapters) chapters, (select count(*) from users) users, (select count(*) from library) library, (select count(*) from notifications) notifs, (select count(*) from paragraph_comments) pcomments, (select count(*) from reading_progress) rprogress`
+const cnt = await sql`
+  select
+    (select count(*)::int from books) books,
+    (select count(*)::int from chapters) chapters,
+    (select count(*)::int from users) users,
+    (select count(*)::int from library) library,
+    (select count(*)::int from notifications) notifs`
 console.log('ROWS:', JSON.stringify(cnt[0]))
+
+// Tabel yang sudah di-drop (pakai to_regclass supaya aman kalau tidak ada)
+const gone = await sql`
+  select v.n as name from (values ('paragraph_comments'), ('reading_progress')) v(n)
+  where to_regclass('public.' || v.n) is not null`
+console.log('SHOULD-BE-DROPPED still present:', (gone as any[]).map((r) => r.name).join(', ') || 'none')
