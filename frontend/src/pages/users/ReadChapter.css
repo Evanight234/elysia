@@ -231,43 +231,8 @@
   position: relative;
 }
 
-.para-text-wrapper {
-  display: flex;
-  align-items: flex-start;
-  gap: 15px;
-}
-
 .para-body-text {
-  flex: 1;
-}
-
-.para-side-badge {
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #f8f9fa;
-  border: 1px solid #eee;
-  color: #adb5bd;
-  font-size: 0.7rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-  margin-top: 5px;
-}
-
-.para-side-badge.has-comments {
-  background: #f1f3f5;
-  color: #495057;
-}
-
-.para-side-badge:hover {
-  background: var(--accent-pink);
-  border-color: var(--accent-pink);
-  color: white;
+  margin: 0;
 }
 
 /* ── Meta Actions Bar (Bottom) ── */

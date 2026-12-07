@@ -11,9 +11,10 @@ export interface User {
 export interface Chapter {
   id: string
   bookId: string
+  number: number
   title: string
   content: string
-  order: number
+  isRead?: boolean
 }
 
 // Tipe data Book
@@ -28,6 +29,8 @@ export interface Book {
   viewCount: number
   likeCount: number
   chapters: Chapter[]
+  /** Chapter terakhir yang dibaca user (sumber: library.lastChapterRead) */
+  lastChapterRead?: number | null
   createdAt: string
 }
 
@@ -35,7 +38,7 @@ export interface Book {
 export interface LibraryItem {
   id: string
   status: 'SAVED' | 'FAVORITE' | 'READING'
-  lastChapterId: string | null
+  lastChapterRead: number | null
   addedAt: string
   book: Book
 }
@@ -49,11 +52,7 @@ export interface Notification {
   createdAt: string
 }
 
-export interface ReadingProgress {
-  bookId: string
-  lastChapterId: string | null
-  completedChapters: string[]
-}
+
 
 // Tipe response standar dari backend
 export interface ApiResponse<T> {

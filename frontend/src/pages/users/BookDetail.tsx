@@ -27,6 +27,7 @@ interface BookDetailData {
     viewCount: number
     isLiked: boolean
     chapters: Chapter[]
+    lastChapterRead: number | null
 }
 
 export default function BookDetail() {
@@ -86,9 +87,8 @@ export default function BookDetail() {
         )
     }
 
-    const lastChapterRead = [...book.chapters]
-        .reverse()
-        .find(chapter => chapter.isRead)
+    // Sumber tunggal progress: library.lastChapterRead (backend), bukan derivasi isRead per chapter
+    const continueFrom = book.lastChapterRead ?? null
 
     const HandleReadNow = async () => {
         try {
@@ -98,9 +98,9 @@ export default function BookDetail() {
             toast.error(t('bookDetail.errorFav'))
         }
 
-        const target = lastChapterRead ?? (book.chapters.length > 0 ? book.chapters[0] : null)
-        if (target) {
-            navigate(`/read/${book.id}/chapter/${target.number}`)
+        const targetNumber = continueFrom ?? book.chapters[0]?.number ?? null
+        if (targetNumber) {
+            navigate(`/read/${book.id}/chapter/${targetNumber}`)
         } else {
             toast.error(t('bookDetail.errorChapterLoad'))
         }
@@ -170,7 +170,7 @@ export default function BookDetail() {
                         {/* tombol aksi */}
                         <div className='book-action-btns'>
                             <button className='btn-read-now' onClick={HandleReadNow}>
-                                <BookOpen size={18} /> {lastChapterRead ? `${t('bookDetail.continueReading')} ${lastChapterRead.number}` : t('bookDetail.startReading')}
+                                <BookOpen size={18} /> {continueFrom ? `${t('bookDetail.continueReading')} ${continueFrom}` : t('bookDetail.startReading')}
                             </button>
 
                             <button

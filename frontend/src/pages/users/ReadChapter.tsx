@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, BookOpen, Heart, List, X, Loader2, MessageSquare, Flame, Gift } from 'lucide-react'
+import { ChevronLeft, ChevronRight, BookOpen, Heart, List, X, Loader2, Flame, Gift } from 'lucide-react'
 import api from '../../api/axios'
-import CommentSection from '../../components/ui/CommentSection'
+// comment feature removed (Quest 01)
 import './ReadChapter.css'
 import { useTranslation } from 'react-i18next'
 import { useToastContext } from '../../context/ToastContext'
@@ -11,7 +11,6 @@ import { useToastContext } from '../../context/ToastContext'
 interface Paragraph {
     id: number
     text: string
-    comments: number
 }
 
 interface ChapterData {
@@ -19,7 +18,6 @@ interface ChapterData {
     number: number
     title: string
     paragraphs: Paragraph[]
-    totalComments: number
 }
 
 interface BookInfo {
@@ -48,7 +46,6 @@ export default function ReadChapter() {
     const [error, setError] = useState<string | null>(null)
 
     const [showChapterList, setShowChapterList] = useState(false)
-    const [activeComment, setActiveComment] = useState<number | null>(null)
     const [isLiked, setIsLiked] = useState(false)
     const [isRead, setIsRead] = useState(false)
     const { t } = useTranslation()
@@ -135,7 +132,6 @@ export default function ReadChapter() {
 
     const handleNavChapter = (num: number) => {
         setShowChapterList(false)
-        setActiveComment(null)
         setIsRead(false)
         navigate(`/read/${bookId}/chapter/${num}`)
     }
@@ -250,43 +246,14 @@ export default function ReadChapter() {
                     {/* ── Paragraf ── */}
                     <article className="chapter-article">
                         {chapter.paragraphs.map((para) => (
-                            <div
-                                key={para.id}
-                                className={`para-group ${activeComment === para.id ? 'active' : ''}`}
-                            >
-                                <div className="para-text-wrapper">
-                                    <p className="para-body-text">{para.text}</p>
-
-                                    <button
-                                        className={`para-side-badge ${para.comments > 0 ? 'has-comments' : ''}`}
-                                        onClick={() => setActiveComment(activeComment === para.id ? null : para.id)}
-                                    >
-                                        {para.comments > 0 ? para.comments : '+'}
-                                    </button>
-                                </div>
-
-                                {activeComment === para.id && (
-                                    <div className="para-comment-portal">
-                                        <CommentSection
-                                            paragraphId={para.id}
-                                            chapterId={chapter.id}
-                                            onClose={() => setActiveComment(null)}
-                                        />
-                                    </div>
-                                )}
+                            <div key={para.id} className="para-group">
+                                <p className="para-body-text">{para.text}</p>
                             </div>
                         ))}
                     </article>
 
                     {/* ── CHAPTER END ACTIONS (WebNovel Style) ── */}
                     <div className="chapter-meta-bar bottom">
-                        <div className="meta-action-item">
-                            <div className="meta-icon-circle">
-                                <MessageSquare size={20} />
-                            </div>
-                            <span className="meta-label">{t('ChapterRead.comment')}</span>
-                            <span className="meta-sub">{chapter.totalComments} {t('ChapterRead.comment')}</span>
-                        </div>
                         <div className="meta-action-item">
                             <div className="meta-icon-circle">
                                 <Flame size={20} />
