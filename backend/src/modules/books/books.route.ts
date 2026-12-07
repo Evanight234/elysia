@@ -19,6 +19,10 @@ import {
 import { createBookSchema, UpdateBookSchema } from './books.Schema'
 import { successResponse, errorResponse, formatDbError } from '../../utils/response'
 import { NewBook } from '../../db/schema'
+import { books } from '../../db/schema'
+import { db } from '../../db'
+import { eq } from 'drizzle-orm'
+import { createHash } from 'node:crypto'
 import { cached, invalidate } from '../../utils/cache'
 
 /** Namespace cache katalog — semua key buku ikut basi saat data berubah. */
@@ -128,6 +132,59 @@ export const bookRoute = new Elysia({ prefix: '/books' })
                 return errorResponse('Buku tidak ditemukan', 404)
             }
             return successResponse(data)
+        } catch (error: any) {
+            set.status = 500
+            return errorResponse(formatDbError(error), 500)
+        }
+    })
+
+    // GET /books/:id/cover — menyajikan cover yang tersimpan sebagai base64
+    // langsung sebagai byte gambar, sehingga JSON list tidak lagi mengangkut
+    // ~4,75 MB base64 (Quest 20). Cache immutable: satu kali unduh per browser.
+    .get('/:id/cover', async ({ params, set }) => {
+        try {
+            const [row] = await db
+                .select({ cover: books.cover })
+                .from(books)
+                .where(eq(books.id, params.id))
+                .limit(1)
+
+            const stored = row?.cover
+            if (!stored) {
+                set.status = 404
+                return errorResponse('Cover tidak ditemukan', 404)
+            }
+
+            // Cover berupa URL eksternal → arahkan browser ke sana
+            if (!stored.startsWith('data:')) {
+                set.status = 302
+                set.headers['Location'] = stored
+                return new Response(null, { status: 302, headers: { Location: stored } })
+            }
+
+            const match = /^data:([^;,]+);base64,(.*)$/s.exec(stored)
+            if (!match) {
+                set.status = 415
+                return errorResponse('Format cover tidak didukung', 415)
+            }
+
+            const [, mime, payload] = match
+            const bytes = Buffer.from(payload, 'base64')
+            const etag = `"${createHash('sha1').update(bytes).digest('hex').slice(0, 16)}"`
+
+            set.headers['Content-Type'] = mime
+            set.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+            set.headers['ETag'] = etag
+            set.headers['Content-Length'] = String(bytes.length)
+
+            return new Response(bytes, {
+                headers: {
+                    'Content-Type': mime,
+                    'Cache-Control': 'public, max-age=31536000, immutable',
+                    ETag: etag,
+                    'Content-Length': String(bytes.length),
+                },
+            })
         } catch (error: any) {
             set.status = 500
             return errorResponse(formatDbError(error), 500)

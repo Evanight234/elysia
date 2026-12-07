@@ -15,6 +15,17 @@ export { toggleLike } from './likes.service'
  * `fileUrl` sengaja tidak diambil — keduanya tidak dipakai UI list dan
  * membuat payload membengkak (Quest 05).
  */
+/**
+ * Cover base64 (7 buku, total ~4,75 MB) tidak boleh ikut di JSON list.
+ * Untuk nilai `data:` kita kembalikan URL endpoint yang menyajikan byte-nya
+ * dengan cache immutable (Quest 20). URL http dibiarkan apa adanya (Q20 akan
+ * menambahkan transformasi f_auto/q_auto di sisi frontend).
+ */
+export const resolveCover = (id: string, cover: string | null): string | null => {
+    if (!cover) return null
+    return cover.startsWith('data:') ? `/books/${id}/cover` : cover
+}
+
 const bookListColumns = {
     id: books.id,
     title: books.title,
@@ -29,7 +40,8 @@ const bookListColumns = {
 
 export const getAllBooks = async (limit: number = 100): Promise<ServerRow<BookSummary>[]> => {
     const capped = Math.min(Math.max(limit, 1), 200)
-    return await db.select(bookListColumns).from(books).orderBy(books.createdAt).limit(capped)
+    const rows = await db.select(bookListColumns).from(books).orderBy(books.createdAt).limit(capped)
+    return rows.map((b) => ({ ...b, cover: resolveCover(b.id, b.cover) }))
 }
 
 export const getBooksPaginated = async (page: number = 1, limit: number = 10): Promise<ServerBookPage> => {
@@ -48,7 +60,7 @@ export const getBooksPaginated = async (page: number = 1, limit: number = 10): P
     const total = Number(countResult[0]?.total || 0)
 
     return {
-        items: data,
+        items: data.map((b) => ({ ...b, cover: resolveCover(b.id, b.cover) })),
         pagination: {
             page,
             limit,
@@ -96,6 +108,7 @@ export const getBookById = async (id: string, userId?: string): Promise<ServerBo
 
     return {
         ...book,
+        cover: resolveCover(book.id, book.cover),
         chapters: bookChapters.map((ch) => ({
             ...ch,
             isRead: lastChapterRead !== null && ch.number <= lastChapterRead,
@@ -106,7 +119,7 @@ export const getBookById = async (id: string, userId?: string): Promise<ServerBo
 }
 
 export const searchBooks = async (query: string) => {
-    return await db
+    const rows = await db
         .select(bookListColumns)
         .from(books)
         .where(
@@ -116,6 +129,8 @@ export const searchBooks = async (query: string) => {
                 ilike(books.category, `%${query}%`)
             )
         )
+        .limit(100)
+    return rows.map((b) => ({ ...b, cover: resolveCover(b.id, b.cover) }))
 }
 
 export const searchBooksPaginated = async (query: string, page: number = 1, limit: number = 10): Promise<ServerBookPage> => {
@@ -148,7 +163,7 @@ export const searchBooksPaginated = async (query: string, page: number = 1, limi
     const total = Number(countResult[0]?.total || 0)
 
     return {
-        items: data,
+        items: data.map((b) => ({ ...b, cover: resolveCover(b.id, b.cover) })),
         pagination: {
             page,
             limit,
@@ -246,4 +261,5 @@ export const getBooksByCategory = async (category: string) => {
         .where(ilike(books.category, category))
         .orderBy(books.createdAt)
         .limit(200)
+        .then((rows) => rows.map((b) => ({ ...b, cover: resolveCover(b.id, b.cover) })))
 }

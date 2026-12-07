@@ -2,13 +2,17 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import './i18n/index.ts'
+import { initialLocaleReady } from './i18n/index.ts'
 import { ToastProvider } from './context/ToastContext'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ToastProvider>
-      <App />
-    </ToastProvider>
-  </StrictMode>,
-)
+// Bahasa non-`en` dimuat dulu supaya layar pertama tidak menampilkan teks
+// fallback (locale tidak lagi ikut bundle awal — Quest 19).
+initialLocaleReady.finally(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </StrictMode>,
+  )
+})

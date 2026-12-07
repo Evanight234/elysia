@@ -9,6 +9,8 @@ import { useToastContext } from '../../context/ToastContext';
 import { translateCategory } from '../../utils/categoryHelper';
 import { useSidebarState } from '../../hooks/useSidebarState';
 import { BookGridSkeleton } from '../../components/ui/Skeleton';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { imageUrl, imageSrcSet, BOOK_COVER_SIZES, BOOK_COVER_WIDTH, BOOK_COVER_HEIGHT } from '../../utils/image';
 
 import type { BookSummary, Pagination } from '@shared/api-types'
 
@@ -32,8 +34,44 @@ export default function Search() {
   const { toast } = useToastContext();
   const abortRef = useRef<AbortController | null>(null);
 
+  // ── Debounce + autocomplete (Quest 17) ────────────────────────
+  // Ketikan tidak lagi memicu request per huruf; satu request per 300 ms idle.
+  const debouncedQuery = useDebouncedValue(query, 300);
+  const [suggestions, setSuggestions] = useState<Book[]>([]);
+
+  useEffect(() => {
+    const q = debouncedQuery.trim();
+    if (q.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    const controller = new AbortController();
+    api
+      .get('/books/search', { params: { q, page: 1, limit: 5 }, signal: controller.signal })
+      .then((res) => setSuggestions(res.data.data?.items || []))
+      .catch(() => {
+        /* dibatalkan atau gagal: biarkan daftar lama */
+      });
+    return () => controller.abort();
+  }, [debouncedQuery]);
+
+  // Query ikut tersimpan di URL supaya back/refresh tidak menghapus pencarian
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('q');
+    if (fromUrl && !query) {
+      setQuery(fromUrl);
+      handleSearch(1, fromUrl);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleSearch = async (page: number = 1, searchQuery: string = query) => {
     if (!searchQuery.trim()) return;
+
+    // Simpan query di URL (Quest 17)
+    const url = new URL(window.location.href);
+    url.searchParams.set('q', searchQuery);
+    window.history.replaceState({}, '', url);
 
     if (abortRef.current) abortRef.current.abort()
     const controller = new AbortController()
@@ -110,11 +148,19 @@ export default function Search() {
           <SearchIcon size={24} />
           <input
             type="text"
+            list="book-suggestions"
             placeholder={t('search.placeholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch(1, query)}
           />
+          <datalist id="book-suggestions">
+            {suggestions.map((s) => (
+              <option key={s.id} value={s.title}>
+                {s.author}
+              </option>
+            ))}
+          </datalist>
           <button className="btn-search-main" onClick={() => handleSearch(1, query)} disabled={loading}>
             {loading ? <Loader2 size={18} className="spin" /> : t('nav.search')}
           </button>
@@ -125,7 +171,7 @@ export default function Search() {
         <section className="results-section">
           <h2 className="section-title">{t('search.results')}</h2>
           <div className="book-grid">
-            {results.map(book => (
+            {results.map((book, index) => (
               <div
                 key={book.id}
                 className="book-card"
@@ -134,7 +180,17 @@ export default function Search() {
               >
                 <div className="book-cover">
                   {book.cover ? (
-                    <img src={book.cover} alt={book.title} />
+                    <img
+                      src={imageUrl(book.cover, { w: 320, crop: 'fill' }) ?? undefined}
+                      srcSet={imageSrcSet(book.cover, [160, 240, 320, 480], { crop: 'fill' })}
+                      sizes={BOOK_COVER_SIZES}
+                      alt={book.title}
+                      width={BOOK_COVER_WIDTH}
+                      height={BOOK_COVER_HEIGHT}
+                      loading={index === 0 ? 'eager' : 'lazy'}
+                      fetchPriority={index === 0 ? 'high' : undefined}
+                      decoding="async"
+                    />
                   ) : (
                     <div className="book-cover-placeholder">{book.title[0]}</div>
                   )}

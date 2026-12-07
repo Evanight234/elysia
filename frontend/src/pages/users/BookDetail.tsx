@@ -9,6 +9,7 @@ import { useToastContext } from '../../context/ToastContext'
 import { translateCategory } from '../../utils/categoryHelper'
 import { useSidebarState } from '../../hooks/useSidebarState'
 import { BookDetailSkeleton } from '../../components/ui/Skeleton'
+import { imageUrl, imageSrcSet } from '../../utils/image'
 
 import type { BookDetail, ChapterSummary } from '@shared/api-types'
 
@@ -90,21 +91,26 @@ export default function BookDetail() {
         }
     }
 
-    // toggle Like
+    // toggle Like — optimistic: UI berubah dulu, server jadi konfirmasi (Quest 15)
     const handleLike = async () => {
+        const snapshot = book
+        const nextLiked = !book.isLiked
+        setBook({
+            ...book,
+            isLiked: nextLiked,
+            likeCount: Math.max(0, book.likeCount + (nextLiked ? 1 : -1)),
+        })
+
         try {
             const res = await api.post(`/books/${book.id}/like`)
             const { liked } = res.data.data
-            setBook(prev => {
-                if (!prev) return null
-                return {
-                    ...prev,
-                    isLiked: liked,
-                    likeCount: liked ? prev.likeCount + 1 : prev.likeCount - 1,
-                }
-            })
+            // Rekonsiliasi dengan nilai sebenarnya dari server
+            if (liked !== nextLiked) {
+                setBook(prev => (prev ? { ...prev, isLiked: liked } : prev))
+            }
         } catch (err) {
             console.error('Failed to toggle like:', err)
+            setBook(snapshot) // rollback
             toast.error(t('bookDetail.errorFavToggle'))
         }
     }
@@ -128,7 +134,17 @@ export default function BookDetail() {
                 <div className='book-detail-top'>
                     <div className='book-detail-cover'>
                         {book.cover ? (
-                            <img src={book.cover} alt={book.title} />
+                            <img
+                                src={imageUrl(book.cover, { w: 420 }) ?? undefined}
+                                srcSet={imageSrcSet(book.cover, [220, 320, 420, 640])}
+                                sizes="(max-width: 640px) 140px, 220px"
+                                alt={book.title}
+                                width={220}
+                                height={330}
+                                loading="eager"
+                                fetchPriority="high"
+                                decoding="async"
+                            />
                         ) : (
                             <div className="book-cover-placeholder-large">{book.title[0]}</div>
                         )}

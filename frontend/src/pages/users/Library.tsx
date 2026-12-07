@@ -7,6 +7,7 @@ import './UserPages.css'
 import { useTranslation } from 'react-i18next'
 import { useSidebarState } from '../../hooks/useSidebarState'
 import { BookGridSkeleton } from '../../components/ui/Skeleton'
+import { imageUrl, imageSrcSet, BOOK_COVER_SIZES, BOOK_COVER_WIDTH, BOOK_COVER_HEIGHT } from '../../utils/image'
 
 type Tab = 'favorite' | 'lastRead'
 
@@ -137,7 +138,7 @@ export default function Library() {
         ) : items.length > 0 ? (
           <>
             <div className="book-grid">
-              {items.map(item => (
+              {items.map((item, index) => (
                 <div
                   key={item.id}
                   className="book-card"
@@ -146,7 +147,17 @@ export default function Library() {
                 >
                   <div className="book-cover">
                     {item.book.cover ? (
-                      <img src={item.book.cover} alt={item.book.title} />
+                      <img
+                        src={imageUrl(item.book.cover, { w: 320, crop: 'fill' }) ?? undefined}
+                        srcSet={imageSrcSet(item.book.cover, [160, 240, 320, 480], { crop: 'fill' })}
+                        sizes={BOOK_COVER_SIZES}
+                        alt={item.book.title}
+                        width={BOOK_COVER_WIDTH}
+                        height={BOOK_COVER_HEIGHT}
+                        loading={index === 0 ? 'eager' : 'lazy'}
+                        fetchPriority={index === 0 ? 'high' : undefined}
+                        decoding="async"
+                      />
                     ) : (
                       <div className="book-cover-placeholder">{item.book.title[0]}</div>
                     )}

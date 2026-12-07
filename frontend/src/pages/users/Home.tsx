@@ -7,6 +7,7 @@ import './UserPages.css'
 import { useTranslation } from 'react-i18next'
 import { useSidebarState } from '../../hooks/useSidebarState'
 import { BookGridSkeleton } from '../../components/ui/Skeleton'
+import { imageUrl, imageSrcSet, BOOK_COVER_SIZES, BOOK_COVER_WIDTH, BOOK_COVER_HEIGHT } from '../../utils/image'
 
 import type { BookSummary, Pagination } from '@shared/api-types'
 
@@ -109,7 +110,7 @@ export default function Home() {
             ) : books.length > 0 ? (
               <>
                 <div className="book-grid">
-                  {books.map(book => (
+                  {books.map((book, index) => (
                     <div
                       key={book.id}
                       className="book-card"
@@ -118,7 +119,17 @@ export default function Home() {
                     >
                       <div className="book-cover">
                         {book.cover ? (
-                          <img src={book.cover} alt={book.title} />
+                          <img
+                            src={imageUrl(book.cover, { w: 320, crop: 'fill' }) ?? undefined}
+                            srcSet={imageSrcSet(book.cover, [160, 240, 320, 480], { crop: 'fill' })}
+                            sizes={BOOK_COVER_SIZES}
+                            alt={book.title}
+                            width={BOOK_COVER_WIDTH}
+                            height={BOOK_COVER_HEIGHT}
+                            loading={index === 0 ? 'eager' : 'lazy'}
+                            fetchPriority={index === 0 ? 'high' : undefined}
+                            decoding="async"
+                          />
                         ) : (
                           <div className="book-cover-placeholder">{book.title[0]}</div>
                         )}

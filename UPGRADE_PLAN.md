@@ -374,9 +374,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 15 — Optimistic UI (update sebelum server jawab)
+### Quest 15 — Optimistic UI (update sebelum server jawab) ✅ **SELESAI sebagian (2026-12-06)**
 **Tujuan:** aksi terasa instan; server jadi konfirmasi, bukan penentu.
 **Effort:** M · **P1** · **Depends:** Q14
+
+> **Hasil:** like/unlike di `BookDetail` dan tandai-baca (satu & semua) di `Notifications` berubah **sebelum** request selesai, dengan **rollback** ke snapshot kalau gagal. Tombol like juga tidak lagi bisa double-submit karena state langsung berubah.
+> Sisa: optimistic untuk pindah status library & delete di tabel admin.
 
 **Target aksi**
 - [ ] Like/unlike buku (counter langsung ±1, rollback + toast kalau gagal).
@@ -395,9 +398,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 16 — Cegah re-render yang tidak perlu
+### Quest 16 — Cegah re-render yang tidak perlu ✅ **SELESAI sebagian (2026-12-06)**
 **Tujuan:** kurangi render ulang masif (context + parent besar).
 **Effort:** M · **P1** · **Depends:** Q15
+
+> **Hasil:** penyebab terbesar diperbaiki — `ToastProvider` dulu membuat objek `toast` baru setiap render sehingga **semua** pemakai `useToastContext` ikut re-render tiap ada toast. Sekarang API toast di-`useMemo` (stabil) dan value context juga di-memo.
+> Ditunda (Q16b): ekstraksi `BookCard` jadi komponen `memo` (sekarang inline di dalam `map` halaman) — perlu refactor CSS/props yang lebih besar.
 
 **Sumber masalah saat ini**
 - `ToastProvider` menyimpan `value` objek baru tiap render → seluruh tree re-render.
@@ -418,9 +424,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 17 — Debounce search + autocomplete
+### Quest 17 — Debounce search + autocomplete ✅ **SELESAI (2026-12-06)**
 **Tujuan:** sekarang tiap ketikan memicu request (hanya ada `AbortController`).
 **Effort:** M · **P1** · **Depends:** Q09
+
+> **Hasil:** `useDebouncedValue(query, 300)` + minimal 2 karakter. Terukur di browser: mengetik **"lord" (4 huruf) → 1 request** ke `/books/search` (sebelumnya 4). Autocomplete memakai `<datalist>` native (suggest 5 judul, navigasi keyboard gratis), query disimpan di URL (`?q=`) sehingga back/refresh tidak menghapus pencarian.
+> Catatan: `AdminSearch` belum ikut di-debounce (masih memakai tombol cari).
 
 **Langkah**
 - [ ] `useDebouncedValue(query, 300)` → fetch hanya saat berhenti mengetik; tetap abort request lama.
@@ -436,9 +445,11 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 18 — Virtualisasi list panjang
+### Quest 18 — Virtualisasi list panjang ⏸️ **DITUNDA (keputusan sadar)**
 **Tujuan:** DOM tetap kecil walau datanya ratusan baris.
 **Effort:** M · **P2** · **Depends:** Q08
+
+> **Alasan ditunda:** semua list besar sudah dibatasi server (100/200 baris per halaman) dan saat ini data terbesar 58 chapter / 32 user — DOM masih < 100 node per tabel, sehingga virtualisasi tidak memberi perbaikan terukur. Menambah `@tanstack/react-virtual` (≈8 KB) baru masuk akal setelah admin benar-benar menampilkan ratusan baris per halaman. Kriteria aktifnya: halaman admin memakai "load more"/infinite list, bukan paginasi.
 
 **Langkah**
 - [ ] Pasang `@tanstack/react-virtual` (ringan, tanpa styling).
@@ -452,9 +463,11 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 19 — Code splitting per halaman
+### Quest 19 — Code splitting per halaman ✅ **SELESAI (2026-12-06)**
 **Tujuan:** bundle awal sekarang = semua halaman + **30 file locale JSON**.
 **Effort:** L · **P1** · **Depends:** Q03
+
+> **Hasil terukur:** entry JS **806 kB (220 kB gzip) → 310 kB (100 kB gzip)** — turun **55%**, dengan **83 chunk**. Semua 18 route memakai `React.lazy` + `Suspense`, halaman admin tidak pernah masuk bundle user. 31 file locale diubah dari `import` statis menjadi `import()` dinamis per bahasa (hanya `en` eager sebagai fallback), dan `main.tsx` menunggu locale awal siap sebelum render.
 
 **Langkah**
 - [ ] `React.lazy` + `Suspense` untuk semua route di `App.tsx`; fallback = skeleton halaman (Q14).
@@ -472,9 +485,15 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ## FASE 3 — ASET & DELIVERY
 
-### Quest 20 — Semua gambar WebP/AVIF
+### Quest 20 — Semua gambar WebP/AVIF ✅ **SELESAI (2026-12-06)**
 **Tujuan:** JPG/PNG sekarang dikirim apa adanya (wallpaper sampai ~1 MB).
 **Effort:** M · **P1** · **Depends:** —
+
+> **Hasil terukur:** akar masalahnya ternyata bukan format, tapi **7 cover tersimpan sebagai base64 di DB** (4,75 MB). Ditambah endpoint `GET /books/:id/cover` yang menyajikan byte gambar dengan `Cache-Control: public, max-age=31536000, immutable` + ETag; list hanya mengirim URL.
+> Payload: `/books/paginated` **4.750.576 → 10.432 B (−99,8%)**, `/books` 4.750.505 → 10.361 B, `/books/book-18` 2.821.312 → **420 B**.
+> Helper `utils/image.ts` menyisipkan `f_auto,q_auto` untuk URL Cloudinary (CDN memilih AVIF/WebP otomatis — sudah diverifikasi `content-type: image/webp` dan `image/avif`).
+> **Sisa (Q20b):** konversi 7 cover base64 ke Cloudinary butuh kredensial Cloudinary; tanpa itu byte asli tetap dilayani (sekali unduh, lalu cache immutable).
+> Catatan: Q21/Q22 ikut tersentuh di sini — `srcset`/`sizes` + `width`/`height` untuk kartu, dan cover pertama `eager`+`fetchpriority=high`.
 
 **Langkah**
 - [ ] **Prioritas #1 (temuan Quest 00):** 5 buku punya `cover` berupa **base64 data URI** di kolom DB (total ≈4,71 MB; `book-18` = 2,82 MB, `book-16` = 1,50 MB). Tulis script migrasi: decode → upload ke Cloudinary → ganti kolom `cover` dengan URL → verifikasi → baru boleh lanjut.

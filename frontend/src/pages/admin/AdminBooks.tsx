@@ -12,6 +12,7 @@ import { useToastContext } from '../../context/ToastContext'
 import { translateCategory } from '../../utils/categoryHelper'
 import { useSidebarState } from '../../hooks/useSidebarState'
 import { TableSkeleton } from '../../components/ui/Skeleton'
+import { imageUrl, imageSrcSet } from '../../utils/image'
 
 // ─── Tipe Data ───────────────────────────────────────────
 import type { BookSummary } from '@shared/api-types'
@@ -257,7 +258,16 @@ export default function AdminBooks() {
                                     <td data-label={t('settings.cover')}>
                                         <div className="book-cover-sm">
                                             {book.cover ? (
-                                                <img src={book.cover} alt={book.title} />
+                                                <img
+                                                    src={imageUrl(book.cover, { w: 96, crop: 'fill' }) ?? undefined}
+                                                    srcSet={imageSrcSet(book.cover, [48, 96, 144], { crop: 'fill' })}
+                                                    sizes="48px"
+                                                    alt={book.title}
+                                                    width={48}
+                                                    height={72}
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                />
                                             ) : (
                                                 <BookOpen size={18} color="#f9a8d4" />
                                             )}

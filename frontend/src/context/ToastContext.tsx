@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback } from 'react'
+import { createContext, useContext, useState, useCallback, useMemo } from 'react'
 import ToastContainer from '../components/ui/Toast'
 import type { ToastItem, ToastType } from '../components/ui/Toast'
 
@@ -32,15 +32,22 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         setToasts(prev => prev.filter(t => t.id !== id))
     }, [])
 
-    const toast = {
-        success: (title: string, message?: string) => addToast('success', title, message),
-        error: (title: string, message?: string) => addToast('error', title, message),
-        warning: (title: string, message?: string) => addToast('warning', title, message),
-        info: (title: string, message?: string) => addToast('info', title, message),
-    }
+    // API toast distabilkan: sebelumnya objek baru dibuat tiap render sehingga
+    // SEMUA pemakai useToastContext ikut re-render setiap ada toast (Quest 16).
+    const toast = useMemo(
+        () => ({
+            success: (title: string, message?: string) => addToast('success', title, message),
+            error: (title: string, message?: string) => addToast('error', title, message),
+            warning: (title: string, message?: string) => addToast('warning', title, message),
+            info: (title: string, message?: string) => addToast('info', title, message),
+        }),
+        [addToast]
+    )
+
+    const value = useMemo(() => ({ toast }), [toast])
 
     return (
-        <ToastContext.Provider value={{ toast }}>
+        <ToastContext.Provider value={value}>
             {children}
             <ToastContainer toasts={toasts} onRemove={removeToast} />
         </ToastContext.Provider>

@@ -1,26 +1,30 @@
 import './App.css'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import axios from 'axios'
 import { useAuthStore } from './store/authstore'
-import Register from './pages/auth/Register'
-import Login from './pages/auth/Login'
-import ForgetPassword from './pages/auth/ForgetPassword'
-import Home from './pages/users/Home'
-import Library from './pages/users/Library'
-import Notifications from './pages/users/Notifications'
-import Profile from './pages/users/Profile'
-import Search from './pages/users/Search'
-import ReadChapter from './pages/users/ReadChapter'
-import BookDetail from './pages/users/BookDetail'
-import AdminHome from './pages/admin/AdminHome'
-import AdminUserControl from './pages/admin/AdminControl'
-import AdminProfile from './pages/admin/AdminProfile'
-import AdminNotification from './pages/admin/AdminNotification'
-import AdminBooks from './pages/admin/AdminBooks'
-import AdminChapters from './pages/admin/AdminChapters'
-import AboutElysia from './pages/users/AboutElysia'
-import AdminAboutElysia from './pages/admin/AboutElysia'
+
+// ── Code splitting per halaman (Quest 19) ────────────────────────────────
+// Sebelumnya semua halaman ada di satu chunk 800 kB. Sekarang tiap route
+// diunduh saat pertama kali dibuka; halaman admin tidak pernah masuk bundle user.
+const Register = lazy(() => import('./pages/auth/Register'))
+const Login = lazy(() => import('./pages/auth/Login'))
+const ForgetPassword = lazy(() => import('./pages/auth/ForgetPassword'))
+const Home = lazy(() => import('./pages/users/Home'))
+const Library = lazy(() => import('./pages/users/Library'))
+const Notifications = lazy(() => import('./pages/users/Notifications'))
+const Profile = lazy(() => import('./pages/users/Profile'))
+const Search = lazy(() => import('./pages/users/Search'))
+const ReadChapter = lazy(() => import('./pages/users/ReadChapter'))
+const BookDetail = lazy(() => import('./pages/users/BookDetail'))
+const AboutElysia = lazy(() => import('./pages/users/AboutElysia'))
+const AdminHome = lazy(() => import('./pages/admin/AdminHome'))
+const AdminUserControl = lazy(() => import('./pages/admin/AdminControl'))
+const AdminProfile = lazy(() => import('./pages/admin/AdminProfile'))
+const AdminNotification = lazy(() => import('./pages/admin/AdminNotification'))
+const AdminBooks = lazy(() => import('./pages/admin/AdminBooks'))
+const AdminChapters = lazy(() => import('./pages/admin/AdminChapters'))
+const AdminAboutElysia = lazy(() => import('./pages/admin/AboutElysia'))
 
 
 function getUserRole(): 'ADMIN' | 'USER' | null {
@@ -134,6 +138,7 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 function App() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<AuthChecking />}>
       <Routes>
         <Route path="/" element={
           <RedirectIfLoggedIn>
@@ -170,6 +175,7 @@ function App() {
         {/* Catch all */}
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   )
 }

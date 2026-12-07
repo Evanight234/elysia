@@ -52,10 +52,15 @@ export default function Notifications() {
   // Tandai satu notifikasi sebagai dibaca → simpan ke database
   const markAsRead = async (id: string) => {
     try {
-      await api.patch(`/notifications/${id}/read`);
-      setNotifications(prev =>
-        prev.map(n => n.id === id ? { ...n, isRead: true } : n)
-      );
+      // Optimistic: badge langsung berubah, server mengonfirmasi (Quest 15)
+      const snapshot = notifications;
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+      try {
+        await api.patch(`/notifications/${id}/read`);
+      } catch (err) {
+        setNotifications(snapshot);
+        throw err;
+      }
     } catch (error) {
       console.error('Gagal menandai notifikasi:', error);
       toast.error(t('notifications.loading'));
@@ -64,10 +69,12 @@ export default function Notifications() {
 
   // Tandai semua notifikasi sebagai dibaca → simpan ke database
   const markAllRead = async () => {
+    const snapshot = notifications;
+    setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
     try {
       await api.patch('/notifications/read-all');
-      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
     } catch (error) {
+      setNotifications(snapshot); // rollback
       console.error('Gagal menandai semua notifikasi:', error);
       toast.error(t('notifications.loading'));
     }
