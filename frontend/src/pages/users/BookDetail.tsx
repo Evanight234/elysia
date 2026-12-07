@@ -27,6 +27,13 @@ export default function BookDetail() {
     const { toast } = useToastContext()
     const { sidebarClass } = useSidebarState()
 
+    // Catat kunjungan sekali saat halaman buku dibuka (Quest 28) — tidak
+    // ditunggu dan tidak memblokir render.
+    useEffect(() => {
+        if (!id) return
+        void api.post(`/books/${id}/view`).catch(() => {})
+    }, [id])
+
     // Meta dokumen mengikuti data buku (Quest 27 tahap A)
     useDocumentMeta({
         title: book ? `${book.title} — ${book.author}` : undefined,

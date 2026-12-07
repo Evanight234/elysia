@@ -9,8 +9,12 @@ import { profileRoute } from './modules/profile/profile.route'
 import { recommendationRoute } from './modules/recomendation/recomendation.route';
 import { adminRoute } from './modules/admin/admin.route';
 import { chapterRoute } from './modules/chapters/chapter.route'
-import { errorResponse } from "./utils/response";
+import { aiRoute } from './modules/ai/ai.route'
+import { errorResponse, successResponse } from "./utils/response";
 import { brotliCompressSync, gzipSync } from "node:zlib";
+import { db } from "./db";
+import { sql } from "drizzle-orm";
+import { drain, startWorker } from "./jobs";
 
 const isProduction = process.env.NODE_ENV === 'production'
 
@@ -96,6 +100,36 @@ const app = new Elysia()
   })
   .get("/", () => "Hello Elysia")
 
+  /** Liveness: dipakai load balancer / uptime check (Quest 29). */
+  /**
+   * Drainer antrian job untuk cron (Quest 28).
+   * Serverless bisa mati kapan saja, jadi antrian in-memory tidak bisa
+   * diandalkan: panggil endpoint ini dari Vercel Cron / QStash tiap menit
+   * dengan header `x-job-secret: $JOB_SECRET`.
+   */
+  .post("/internal/jobs/run", async ({ headers, set }: any) => {
+    const secret = process.env.JOB_SECRET
+    if (!secret || headers["x-job-secret"] !== secret) {
+      set.status = 401
+      return errorResponse("Unauthorized", 401)
+    }
+    const result = await drain()
+    return successResponse(result, "Job dijalankan")
+  })
+
+  .get("/health", () => ({ status: "ok", uptime: Math.round(process.uptime()) }))
+
+  /** Readiness: benar-benar menyentuh DB, bukan sekadar proses hidup. */
+  .get("/ready", async ({ set }) => {
+    try {
+      await db.execute(sql`select 1`)
+      return { status: "ready", db: "ok" }
+    } catch (err) {
+      set.status = 503
+      return { status: "degraded", db: "down" }
+    }
+  })
+
 // Nonaktifkan Swagger di production untuk mencegah information disclosure
 if (!isProduction) {
   app.use(swagger({
@@ -116,9 +150,12 @@ app
   .use(profileRoute)
   .use(recommendationRoute)
   .use(adminRoute)
-  .use(chapterRoute);
+  .use(chapterRoute)
+  .use(aiRoute);
 
 if (!process.env.VERCEL) {
+  // Worker in-process hanya untuk deployment yang hidup terus (bukan serverless)
+  startWorker();
   app.listen(process.env.PORT ?? 7860);
   console.log(
     `Elysia is running at ${app.server?.hostname}:${app.server?.port}`

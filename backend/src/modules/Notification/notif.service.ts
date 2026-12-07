@@ -1,5 +1,6 @@
 import { db } from '../../db'
 import { notifications } from '../../db/schema/notifications'
+import { users } from '../../db/schema/users'
 import { eq, and, count } from 'drizzle-orm'
 import type { NotificationDTO, Paged, ServerRow } from '../../../../shared/api-types'
 
@@ -46,17 +47,29 @@ export const sendNotification = async (data: {
     return notif
 }
 
-//kirim notifikasi ke semua user (khusus role admin)
-export const sendBroadcastNotification = async (data: {
-    title: string;
-    message: string;
-}) => {
-    const [notif] = await db.insert(notifications).values({
-        userId: 'all',
+/**
+ * Broadcast: satu baris per user (Quest 28).
+ *
+ * Versi lama menyisipkan `userId: 'all'` yang melanggar FK `users.id` dan tidak
+ * pernah terlihat user mana pun karena `markAsRead` memfilter `userId = user.id`.
+ * Sekarang job fan-out yang mengerjakannya (idempoten per user).
+ */
+export const broadcastToAllUsers = async (data: { title: string; message: string }) => {
+    const recipients = await db.select({ id: users.id }).from(users).where(eq(users.role, 'USER'))
+    if (recipients.length === 0) return { sent: 0 }
+
+    const rows = recipients.map((r) => ({
+        userId: r.id,
         title: data.title,
-        message: data.message
-    }).returning()
-    return notif
+        message: data.message,
+        isRead: false,
+    }))
+
+    const CHUNK = 200
+    for (let i = 0; i < rows.length; i += CHUNK) {
+        await db.insert(notifications).values(rows.slice(i, i + CHUNK))
+    }
+    return { sent: rows.length }
 }
 
 // Tandai notifikasi sudah dibaca

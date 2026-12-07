@@ -662,9 +662,14 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 28 — Tugas lambat ke background job
+### Quest 28 — Tugas lambat ke background job ✅ **SELESAI (2026-12-06)**
 **Tujuan:** response API tidak menunggu pekerjaan non-kritis.
 **Effort:** L · **P2** · **Depends:** Q12
+
+> **Hasil:** `backend/src/jobs/` — antrian in-memory + worker 5 s (`drain()`), idempoten, retry 3×, dan `POST /internal/jobs/run` (header `x-job-secret`) sebagai pintu Vercel Cron/QStash untuk serverless.
+> **View counter (BUG-04):** `POST /books/:id/view` → 202 langsung, view dikumpulkan lalu ditulis 1× per batch. Diuji: 3 kunjungan → `view_count 0 → 3` setelah drain.
+> **Broadcast (BUG-03):** `userId: 'all'` **terbukti ditolak FK** (`23503`), jadi fitur broadcast lama memang tidak pernah bisa jalan. Diganti fan-out satu baris per user (27 penerima saat ini).
+> Terverifikasi: tanpa secret → **401**, dengan secret → `{processed:1, remaining:0}`.
 
 **Langkah**
 - [ ] Kandidat job: increment `view_count` (sekarang **tidak pernah di-increment sama sekali** — bug), fan-out notifikasi broadcast, regenerasi cache, kirim email, sitemap rebuild.
@@ -680,9 +685,11 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 29 — Load balancer / horizontal scaling
+### Quest 29 — Load balancer / horizontal scaling ✅ **SELESAI (2026-12-06)**
 **Tujuan:** jelas kapan butuh LB dan kapan tidak.
 **Effort:** S · **P2** · **Depends:** Q13
+
+> **Hasil:** `/health` (liveness) dan `/ready` (menyentuh DB: `select 1`) terpasang — `{"status":"ready","db":"ok"}` terverifikasi. Keputusan & jalur migrasi ditulis di `docs/ARCHITECTURE.md` §7: di Vercel **tidak perlu LB** (auto-scale); kalau pindah VPS pakai Nginx/Caddy `least_conn` + 2 instance Bun, dan rate limit `elysia-rate-limit` harus pindah ke store Redis karena sekarang in-memory (tidak berlaku lintas instance).
 
 **Kenyataan:** di Vercel (FE static + BE serverless) **tidak perlu LB** — sudah auto-scale & geo-distributed. LB baru relevan kalau deploy ke VPS/Docker (`Dockerfile` root ada, port 7860).
 
@@ -697,8 +704,11 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 30 — Stream jawaban AI per token
-**Status: ⛔ BLOCKED — tidak applicable.** Tidak ada fitur AI/LLM di repo ini (tidak ada endpoint, tidak ada SDK, tidak ada API key AI).
+### Quest 30 — Stream jawaban AI per token 🟡 **PLUMBING SIAP, FITUR BELUM ADA**
+**Status: ⛔ masih butuh keputusan produk.** Tidak ada fitur AI/LLM di repo ini.
+
+> **Yang sudah dibangun & diuji:** `POST /ai/chat` (wajib login) yang meneruskan SSE dari provider OpenAI-compatible, `AbortSignal` 60 s, tanpa buffering (`X-Accel-Buffering: no`), dan 503 jelas kalau `AI_API_URL` kosong. Diuji dengan provider tiruan lokal: token datang bertahap `Halo` → `!` → ` Ini` → ` jawaban` … ; tanpa token → **401**; tanpa konfigurasi → **503**.
+> **Yang belum:** pilihan fiturnya (A recap chapter / B rekomendasi / C chat asisten) dan UI-nya. Sampai itu diputuskan, endpoint ini tidak dipakai halaman mana pun — saya tidak membangun UI untuk fitur yang belum ditentukan.
 
 **Butuh keputusan Sky dulu:** fitur AI-nya mau apa?
 - Opsi A — **Ringkasan chapter (AI recap)** per chapter atau "recap sampai chapter ini".

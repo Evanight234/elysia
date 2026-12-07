@@ -102,7 +102,42 @@ Interpretasi jujur:
 
 ---
 
-## 6. Yang belum diputuskan
+## 6. Background job (Quest 28)
+
+`backend/src/jobs/index.ts` — antrian in-memory, worker 5 detik, retry 3×, semua job wajib idempoten.
+
+| Job | Pemicu | Efek |
+|---|---|---|
+| `increment-view` | `POST /books/:id/view` (202 langsung) | View dikumpulkan, lalu **1 UPDATE per buku per batch** |
+| `broadcast-notification` | admin | Insert **satu baris per user** (27 user saat ini) |
+
+**Serverless:** proses bisa mati kapan saja, jadi antrian in-memory tidak bisa diandalkan. Panggil
+`POST /internal/jobs/run` dengan header `x-job-secret: $JOB_SECRET` dari Vercel Cron (tiap menit)
+atau QStash. Tanpa secret → 401.
+
+Catatan bug yang ditutup: broadcast lama memakai `userId: 'all'` yang **melanggar FK** `users.id`
+(terbukti `23503`) sehingga tidak pernah bisa terkirim; view counter dulu tidak pernah bertambah sama sekali.
+
+## 7. Scaling & health (Quest 29)
+
+| Endpoint | Guna |
+|---|---|
+| `GET /health` | liveness murah (`{status, uptime}`) |
+| `GET /ready` | readiness yang benar-benar `select 1` ke DB |
+
+- **Vercel**: tidak perlu load balancer — platform auto-scale per request. Cukup `/health`.
+- **VPS/Docker** (`Dockerfile` port 7860): Nginx/Caddy `least_conn` + 2+ instance Bun, probe `/ready`,
+  sticky session tidak perlu karena JWT stateless.
+- **Rate limit**: `elysia-rate-limit` saat ini **in-memory**, jadi tidak berlaku lintas instance.
+  Sebelum multi-instance, pindahkan store-nya ke Redis (Upstash) atau pasang limit di reverse proxy.
+
+## 8. AI streaming (Quest 30)
+
+`POST /ai/chat` (wajib login) meneruskan SSE dari provider OpenAI-compatible; `AI_API_URL` kosong →
+503 dengan pesan jelas, `AbortSignal` 60 s, `X-Accel-Buffering: no`. Mekanisme sudah diuji dengan
+provider tiruan, tetapi **tidak ada UI** karena fitur produknya belum dipilih.
+
+## 9. Yang belum diputuskan
 
 - **Redis produksi:** perlu akun Upstash (free tier cukup). Tanpa itu, cache hanya in-memory per instance.
 - **Load balancer:** tidak perlu di Vercel (auto-scale). Relevan hanya bila pindah VPS/Docker (port 7860).

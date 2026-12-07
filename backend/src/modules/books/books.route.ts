@@ -24,6 +24,7 @@ import { db } from '../../db'
 import { eq } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { cached, invalidate } from '../../utils/cache'
+import { trackView } from '../../jobs'
 
 /** Namespace cache katalog — semua key buku ikut basi saat data berubah. */
 const CACHE_NS = 'books'
@@ -206,6 +207,18 @@ export const bookRoute = new Elysia({ prefix: '/books' })
             set.status = 500
             return errorResponse(formatDbError(error), 500)
         }
+    })
+
+    /**
+     * POST /books/:id/view — pencatat kunjungan (Quest 28).
+     * Response 202 langsung; penulisan DB terjadi di background job, sehingga
+     * halaman detail tidak lagi menunggu UPDATE (viewCount dulu bahkan tidak
+     * pernah bertambah sama sekali).
+     */
+    .post('/:id/view', async ({ params, set }) => {
+        trackView(params.id)
+        set.status = 202
+        return successResponse({ queued: true }, 'Kunjungan dicatat')
     })
 
     // GET /books/:id/chapters/:number
