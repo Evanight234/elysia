@@ -6,20 +6,10 @@ import './AdminPage.css'
 import { useTranslation } from 'react-i18next'
 import { useSidebarState } from '../../hooks/useSidebarState'
 
-interface UserStat {
-    id: string
-    name: string
-    email: string
-    role: 'USER' | 'ADMIN'
-    createdAt: string
-}
+import type { AdminDashboardStats, AdminUserRow } from '@shared/api-types'
 
-interface StatData {
-    totalUsers: number
-    totalBooks: number
-    totalNotifs: number
-    totalRecs: number
-}
+type UserStat = AdminUserRow
+type StatData = AdminDashboardStats
 
 function useIsMobile() {
     const [isMobile, setIsMobile] = useState(false)

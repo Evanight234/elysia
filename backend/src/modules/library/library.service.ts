@@ -1,8 +1,9 @@
 import { db } from "../../db";
 import { library, books } from "../../db/schema";
 import { eq, and, count } from "drizzle-orm";
+import type { Paged, ServerLibraryItem } from '../../../../shared/api-types';
 
-export const getUserLibrary = async (userId: string, status?: string, page: number = 1, limit: number = 20) => {
+export const getUserLibrary = async (userId: string, status?: string, page: number = 1, limit: number = 20): Promise<Paged<ServerLibraryItem>> => {
     const conditions = [eq(library.userId, userId)]
     if (status) conditions.push(eq(library.status, status as any))
 

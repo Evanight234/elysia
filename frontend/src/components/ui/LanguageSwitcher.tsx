@@ -35,6 +35,7 @@ const languages = [
     { code: 'fi', label: 'Finnish', flag: '🇫🇮' },
     { code: 'cy', label: 'Welsh', flag: '🏴' },
     { code: 'ro', label: 'Romanian', flag: '🇷🇴' },
+    { code: 'no', label: 'Norwegian', flag: '🇳🇴' },
     { code: 'wd', label: 'Wingdings', flag: '🔤' }
 ]
 

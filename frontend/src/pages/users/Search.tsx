@@ -9,20 +9,9 @@ import { useToastContext } from '../../context/ToastContext';
 import { translateCategory } from '../../utils/categoryHelper';
 import { useSidebarState } from '../../hooks/useSidebarState';
 
-interface Book {
-  id: string;
-  title: string;
-  author: string;
-  cover: string | null;
-  category: string;
-}
+import type { BookSummary, Pagination } from '@shared/api-types'
 
-interface Pagination {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-}
+type Book = BookSummary
 
 export default function Search() {
   const navigate = useNavigate();

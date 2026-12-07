@@ -6,13 +6,14 @@ import type { NewBook } from '../../db/schema'
 import { chapters } from "../../db/schema/chapter";
 
 import { checkIsLiked } from './likes.service'
+import type { AdminBookStats, ServerBookDetail, ServerBookPage } from '../../../../shared/api-types'
 export { toggleLike } from './likes.service'
 
 export const getAllBooks = async () => {
     return await db.select().from(books).orderBy(books.createdAt)
 }
 
-export const getBooksPaginated = async (page: number = 1, limit: number = 10) => {
+export const getBooksPaginated = async (page: number = 1, limit: number = 10): Promise<ServerBookPage> => {
     const offset = (page - 1) * limit
 
     // Execute count and paginated select concurrently in parallel
@@ -38,7 +39,7 @@ export const getBooksPaginated = async (page: number = 1, limit: number = 10) =>
     }
 }
 
-export const getBookById = async (id: string, userId?: string) => {
+export const getBookById = async (id: string, userId?: string): Promise<ServerBookDetail | null> => {
     const [book] = await db.select().from(books).where(eq(books.id, id))
     if (!book) return null
 
@@ -82,7 +83,7 @@ export const searchBooks = async (query: string) => {
         )
 }
 
-export const searchBooksPaginated = async (query: string, page: number = 1, limit: number = 10) => {
+export const searchBooksPaginated = async (query: string, page: number = 1, limit: number = 10): Promise<ServerBookPage> => {
     const offset = (page - 1) * limit
     const queryPattern = `%${query}%`
 
@@ -181,7 +182,7 @@ export const getChapterByNumber = async (bookId: string, chapterNum: number) => 
 // ── ADMIN ONLY ────────────────────────────────────────────────────────────
 
 // Statistik agregat buku untuk dashboard admin
-export const getAdminBookStats = async () => {
+export const getAdminBookStats = async (): Promise<AdminBookStats> => {
     const [stats] = await db
         .select({
             totalBooks: count(books.id),

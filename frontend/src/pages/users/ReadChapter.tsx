@@ -8,17 +8,10 @@ import { useTranslation } from 'react-i18next'
 import { useToastContext } from '../../context/ToastContext'
 
 // ── Tipe Data ──────────────────────────────────────────────
-interface Paragraph {
-    id: number
-    text: string
-}
+import type { ChapterDetail, ChapterSummary, Paragraph as ParagraphDTO } from '@shared/api-types'
 
-interface ChapterData {
-    id: string
-    number: number
-    title: string
-    paragraphs: Paragraph[]
-}
+type Paragraph = ParagraphDTO
+type ChapterData = ChapterDetail
 
 interface BookInfo {
     id: string
@@ -28,11 +21,7 @@ interface BookInfo {
     totalChapters: number
 }
 
-interface ChapterListItem {
-    number: number
-    title: string
-    isRead: boolean
-}
+type ChapterListItem = ChapterSummary
 
 export default function ReadChapter() {
     const { bookId, chapterNumber } = useParams()

@@ -8,21 +8,7 @@ import { useToastContext } from '../../context/ToastContext';
 import { useSidebarState } from '../../hooks/useSidebarState';
 
 
-interface Notification {
-  id: string;
-  userId: string;
-  title: string;
-  message: string;
-  isRead: boolean;
-  createdAt: string;
-}
-
-interface Pagination {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-}
+import type { NotificationDTO as Notification, Pagination } from '@shared/api-types'
 
 export default function Notifications() {
   const user = JSON.parse(localStorage.getItem('user') || '{"name": "User", "username": "user123", "email": "user@example.com", "createdAt": "createdAt"}');

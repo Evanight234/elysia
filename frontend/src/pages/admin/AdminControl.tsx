@@ -7,13 +7,9 @@ import { useTranslation } from 'react-i18next'
 import { useToastContext } from '../../context/ToastContext'
 import { useSidebarState } from '../../hooks/useSidebarState'
 
-interface UserData {
-  id: string
-  name: string
-  email: string
-  role: 'USER' | 'ADMIN'
-  createdAt: string
-}
+import type { AdminUserRow } from '@shared/api-types'
+
+type UserData = AdminUserRow
 
 export default function AdminUserControl() {
   const { paginationLimit } = useSidebarState()

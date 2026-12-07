@@ -7,20 +7,10 @@ import './UserPages.css'
 import { useTranslation } from 'react-i18next'
 import { useSidebarState } from '../../hooks/useSidebarState'
 
-interface Book {
-  id: string
-  title: string
-  author: string
-  cover: string | null
-  viewCount: number
-}
+import type { BookSummary, Pagination } from '@shared/api-types'
 
-interface Pagination {
-  page: number
-  limit: number
-  total: number
-  totalPages: number
-}
+// Kontrak API bersama (shared/api-types.ts) — jangan deklarasikan ulang bentuk Book
+type Book = BookSummary
 
 export default function Home() {
   const navigate = useNavigate()

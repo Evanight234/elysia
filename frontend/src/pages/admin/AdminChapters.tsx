@@ -13,23 +13,12 @@ import { useToastContext } from '../../context/ToastContext'
 import { useSidebarState } from '../../hooks/useSidebarState'
 
 // ─── Tipe Data ───────────────────────────────────────────
-interface Book {
-    id: string   // format: "book-1", "book-2", dst
-    title: string
-    author: string
-    cover: string | null
-    category: string
-}
+import type { BookSummary, ChapterRecord } from '@shared/api-types'
 
-interface Chapter {
-    id: string   // format: "ch-{bookNum}-{chapterNum}"
-    bookId: string   // format: "book-{num}"
-    title: string
-    content: string
-    number: number
-    createdAt: string
-    book?: { title: string; author: string }
-}
+type Book = BookSummary
+
+// Baris tabel admin: kolom DB + relasi buku opsional dari join
+type Chapter = ChapterRecord & { book?: { title: string; author: string } }
 
 // ─── Step tambah chapter ─────────────────────────────────
 type AddStep = 'selectBook' | 'fillForm'

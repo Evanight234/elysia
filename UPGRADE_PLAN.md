@@ -103,9 +103,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 03 — Bersihkan dependency & artefak mati
+### Quest 03 — Bersihkan dependency & artefak mati ✅ **SELESAI (2026-12-06)**
 **Tujuan:** kurangi install time, bundle, dan permukaan serangan.
 **Effort:** S · **P0** · **Depends:** Q01, Q02
+
+> **Hasil:** Tailwind (plugin + `@import` + 2 paket) dibuang → **CSS 110,03 → 104,16 kB (gzip 19,20 → 17,80)**, preflight diganti reset 60 baris. `@elysiajs/bearer` hilang total dari lockfile; `postgres` bukan lagi dependency langsung (masih ada sebagai transitive). `.chaos-sandbox/` (1,9 MB), `frontend/lint_output.txt`, `frontend/package-lock.json`, `structure.txt`, `about.html` dihapus. Locale **Danish & Norwegian** kini terdaftar (sebelumnya `da` ada di dropdown tapi tanpa resource, `no` tidak ada di keduanya) — terverifikasi: tombol jadi "Log ind" / "Logg inn".
+> **Regresi visual:** diukur, bukan dikira-kira — diff piksel sebelum/sesudah `/login` = **0,267 % desktop / 0,546 % mobile** dengan *noise floor* animasi 0,23 %; vision check menyimpulkan layout identik. Catatan: `da.json`/`no.json` hanya 44 & 116 dari 375 key → jatuh ke `en`, perlu dilengkapi nanti.
 
 **Temuan audit**
 | Item | Status | Aksi |
@@ -113,22 +116,28 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 | `tailwindcss` + `@tailwindcss/vite` (FE) | `@import "tailwindcss"` ada di `index.css`, **0 utility class dipakai** | hapus plugin + import; ganti preflight dengan reset kecil sendiri |
 | `@elysiajs/bearer` (BE) | tidak pernah di-import | hapus |
 | `postgres` (BE) | tidak dipakai (driver aktif `@neondatabase/serverless`) | hapus |
-| `.chaos-sandbox/` (125 MB copy repo) | artefak audit | hapus dari disk |
+| `.chaos-sandbox/` (1,9 MB copy repo) | artefak audit | hapus dari disk |
 | `frontend/lint_output.txt` | artefak | hapus |
 | `about.html` di root | duplikat halaman `/about` | hapus (atau pindah ke `docs/`) |
 | `frontend/package-lock.json` **dan** `bun.lock` | dua lockfile | pilih satu (bun) |
 | locale `da.json`, `no.json` | ada tapi **tidak di-register** di `i18n/index.ts` | daftarkan (bug nyata) |
 
 **DoD**
-- [ ] `bun install` bersih; `bun run build` (FE) sukses; `bunx tsc --noEmit` (BE) sukses.
-- [ ] CSS bundle turun (catat sebelum/sesudah).
-- [ ] Bahasa Denmark & Norwegia muncul & berfungsi di `LanguageSwitcher`.
+- [x] `bun install` bersih (2 paket dihapus per sisi); `bun run build` sukses; `bunx tsc` BE sukses.
+- [x] CSS bundle turun: 110,03 → 104,16 kB (gzip 19,20 → 17,80). JS naik tipis 800,63 → 805,12 kB karena 2 locale baru (akan di-split di Q19).
+- [x] Bahasa Denmark ("Log ind") & Norwegia ("Logg inn") berfungsi di `LanguageSwitcher`.
+- [x] Tidak ada regresi visual (diff piksel ≤ noise animasi).
 
 ---
 
-### Quest 04 — Sinkronkan kontrak tipe FE ↔ BE
+### Quest 04 — Sinkronkan kontrak tipe FE ↔ BE ✅ **SELESAI (2026-12-06)**
 **Tujuan:** tipe FE sekarang berbohong (drift), bikin bug sunyi.
 **Effort:** S · **P1** · **Depends:** Q02
+
+> **Hasil:** `shared/api-types.ts` jadi satu-satunya sumber bentuk API (24 tipe: amplop, paginasi, user, buku, chapter, library, notifikasi, stats). Frontend mengaksesnya lewat alias `@shared/*` (vite resolve + tsconfig paths); **12 file halaman** tidak lagi mendeklarasikan `interface Book` sendiri. Backend menganotasi signature service (`getBooksPaginated`, `searchBooksPaginated`, `getBookById`, `getAdminBookStats`, `getUserLibrary`, `getUserNotificationsPaginated`) memakai tipe yang sama — `tsc` kedua sisi hijau.
+> Ditambahkan `ServerRow<T>` untuk perbedaan nyata `Date` (Drizzle) vs `string` (JSON) agar kontrak jujur tanpa casting.
+> Dua drift langsung ketangkap saat compile: `lastChapterRead` bisa `null` (Library) dan `ChapterRecord.createdAt` wajib (AdminChapters).
+> Catatan: TS 6 sudah men-deprecate `baseUrl`; `paths` dibiarkan relatif terhadap tsconfig.
 
 **Drift yang ditemukan**
 - `LibraryItem.lastChapterId` (FE) vs `library.lastChapterRead` (BE).
@@ -141,7 +150,9 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 - [ ] Tambahkan `satisfies`/return type eksplisit di service BE supaya drift ketahuan saat compile.
 
 **DoD**
-- [ ] `tsc --noEmit` FE & BE hijau; tidak ada `any` baru di layer API.
+- [x] `tsc` FE & BE hijau; `bun run build` sukses.
+- [x] Tidak ada halaman yang mendeklarasikan ulang `Book`/`Chapter`/`LibraryItem` (tinggal alias satu baris ke tipe bersama).
+- [x] `frontend/src/types/index.ts` hanya re-export, tanpa `interface` baru.
 
 ---
 
@@ -759,7 +770,7 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 | BUG-09 | Logic paginasi diduplikasi di 5+ halaman | Bug diperbaiki 5× | Q08 |
 | BUG-10 | Dua lockfile (`bun.lock` + `package-lock.json`) | Build tidak deterministik | Q03 |
 | BUG-11 | `Nunito` dideklarasikan tapi tidak dimuat | Konsistensi tipografi hilang | Q24 |
-| BUG-12 | `.chaos-sandbox/` = clone repo 125 MB di dalam repo | Repo & disk bengkak | Q03 |
+| BUG-12 | `.chaos-sandbox/` = clone repo (1,9 MB, bukan 125 MB — koreksi hasil ukur) | Repo & disk bengkak | ✅ fixed di Q03 |
 | BUG-13 | **5 cover buku disimpan base64 di DB** (4,71 MB dari 4,75 MB payload) | Home page 4,5 MiB, p95 2,5 s | Q20 |
 | BUG-14 | `bun run build` **gagal** karena error TS di `Toast.tsx` | Deploy tidak mungkin | ✅ fixed di Q00 |
 | BUG-15 | `library.last_chapter_read` bertipe **text** di DB padahal schema `integer` | Progress rawan salah tipe + `push` bisa gagal | ✅ fixed di Q02 (migration 0003) |

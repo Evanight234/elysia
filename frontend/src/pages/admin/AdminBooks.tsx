@@ -13,17 +13,9 @@ import { translateCategory } from '../../utils/categoryHelper'
 import { useSidebarState } from '../../hooks/useSidebarState'
 
 // ─── Tipe Data ───────────────────────────────────────────
-interface Book {
-    id: string
-    title: string
-    author: string
-    description: string | null
-    cover: string | null
-    category: string
-    viewCount: number
-    likeCount: number
-    createdAt: string
-}
+import type { BookSummary } from '@shared/api-types'
+
+type Book = BookSummary
 
 interface BookForm {
     title: string

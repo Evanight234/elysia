@@ -9,29 +9,9 @@ import { useSidebarState } from '../../hooks/useSidebarState'
 
 type Tab = 'favorite' | 'lastRead'
 
-interface BookData {
-  id: string
-  title: string
-  author: string
-  cover: string | null
-  category: string
-  description: string | null
-}
+import type { LibraryBook, LibraryItem, Pagination } from '@shared/api-types'
 
-interface LibraryItem {
-  id: string
-  status: 'FAVORITE' | 'SAVED' | 'READING'
-  lastChapterRead: number
-  addedAt: string
-  book: BookData
-}
-
-interface Pagination {
-  page: number
-  limit: number
-  total: number
-  totalPages: number
-}
+type BookData = LibraryBook
 
 const TAB_STATUS: Record<Tab, string> = {
   favorite: 'FAVORITE',
@@ -176,7 +156,7 @@ export default function Library() {
                   <div className="book-info">
                     <h3>{item.book.title}</h3>
                     <p>{item.book.author}</p>
-                    {item.lastChapterRead > 0 && (
+                    {item.lastChapterRead != null && item.lastChapterRead > 0 && (
                       <span className="chapter-badge">{t('readChapter.chapter')} {item.lastChapterRead}</span>
                     )}
                     <button

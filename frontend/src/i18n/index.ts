@@ -30,6 +30,8 @@ import cy from "./locales/cy.json";
 import ro from "./locales/ro.json";
 import wd from "./locales/wd.json";
 import ga from "./locales/ga.json";
+import da from "./locales/da.json";
+import no from "./locales/no.json";
 // NOTE: savedLang is persisted in localStorage so the selected language remains after refresh
 const savedLang = localStorage.getItem("elysiaapp_lang") || "en";
 
@@ -66,7 +68,9 @@ i18next
             fi: { translation: fi },
             cy: { translation: cy },
             ro: { translation: ro },
-            wd: { translation: wd }
+            wd: { translation: wd },
+            da: { translation: da },
+            no: { translation: no }
         },
         lng: savedLang,
         fallbackLng: 'en',

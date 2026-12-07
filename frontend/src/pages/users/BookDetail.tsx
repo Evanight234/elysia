@@ -9,26 +9,10 @@ import { useToastContext } from '../../context/ToastContext'
 import { translateCategory } from '../../utils/categoryHelper'
 import { useSidebarState } from '../../hooks/useSidebarState'
 
-interface Chapter {
-    id: string
-    number: number
-    title: string
-    isRead: boolean
-}
+import type { BookDetail, ChapterSummary } from '@shared/api-types'
 
-interface BookDetailData {
-    id: string
-    title: string
-    author: string
-    cover: string | null
-    description: string | null
-    category: string
-    likeCount: number
-    viewCount: number
-    isLiked: boolean
-    chapters: Chapter[]
-    lastChapterRead: number | null
-}
+type Chapter = ChapterSummary
+type BookDetailData = BookDetail
 
 export default function BookDetail() {
     const { id } = useParams()

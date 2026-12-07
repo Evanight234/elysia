@@ -1,62 +1,40 @@
-// Tipe data User
-export interface User {
-  id: string
-  name: string
-  email: string
-  avatar: string | null
-  role: 'USER' | 'ADMIN'
-  createdAt: string
-}
-
-export interface Chapter {
-  id: string
-  bookId: string
-  number: number
-  title: string
-  content: string
-  isRead?: boolean
-}
-
-// Tipe data Book
-export interface Book {
-  id: string
-  title: string
-  author: string
-  description: string | null
-  cover: string | null
-  category: string
-  fileUrl: string | null
-  viewCount: number
-  likeCount: number
-  chapters: Chapter[]
-  /** Chapter terakhir yang dibaca user (sumber: library.lastChapterRead) */
-  lastChapterRead?: number | null
-  createdAt: string
-}
-
-// Tipe data Library (buku yang disimpan user)
-export interface LibraryItem {
-  id: string
-  status: 'SAVED' | 'FAVORITE' | 'READING'
-  lastChapterRead: number | null
-  addedAt: string
-  book: Book
-}
-
-// Tipe data Notification
-export interface Notification {
-  id: string
-  title: string
-  message: string
-  isRead: boolean
-  createdAt: string
-}
-
-
-
-// Tipe response standar dari backend
-export interface ApiResponse<T> {
-  success: boolean
-  message: string
-  data: T
-}
+/**
+ * Titik re-export tipe frontend.
+ *
+ * Bentuk data asli didefinisikan SEKALI di `shared/api-types.ts` (dipakai juga
+ * oleh backend). File ini hanya memberi nama yang enak dipakai di UI.
+ * Jangan menambah `interface` baru di sini — kalau perlu tipe baru, tambahkan
+ * ke kontrak bersama supaya FE dan BE tidak drift lagi (Quest 04).
+ */
+export type {
+  // amplop & paginasi
+  ApiResponse,
+  ApiError,
+  Pagination,
+  Paged,
+  BookPage,
+  // auth & user
+  Role,
+  UserDTO as User,
+  AuthResult,
+  AdminUserRow,
+  // buku & chapter
+  BookSummary as Book,
+  BookDetail,
+  ChapterSummary as Chapter,
+  ChapterDetail,
+  ChapterRecord,
+  Paragraph,
+  // library
+  LibraryStatus,
+  LibraryBook,
+  LibraryItem,
+  // notifikasi
+  NotificationDTO as Notification,
+  AdminNotificationRow,
+  // statistik
+  AdminBookStats,
+  AdminDashboardStats,
+  RecommendationDTO,
+  LikeResult,
+} from '@shared/api-types'

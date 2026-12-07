@@ -5,13 +5,9 @@ import api from '../../api/axios'
 import './AdminPage.css'
 import { useTranslation } from 'react-i18next'
 
-interface Book {
-    id: string
-    title: string
-    author: string
-    cover: string | null
-    category: string
-}
+import type { BookSummary } from '@shared/api-types'
+
+type Book = BookSummary
 
 export default function AdminSearch() {
     const [query, setQuery] = useState('')

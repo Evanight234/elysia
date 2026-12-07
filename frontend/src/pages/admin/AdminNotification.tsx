@@ -13,23 +13,10 @@ import { useToastContext } from '../../context/ToastContext'
 import { useSidebarState } from '../../hooks/useSidebarState'
 
 // ─── Tipe Data ───────────────────────────────────────────
-interface UserData {
-    id: string
-    name: string
-    username: string
-    email: string
-    role: 'USER' | 'ADMIN'
-}
+import type { AdminNotificationRow, AdminUserRow } from '@shared/api-types'
 
-interface SentNotif {
-    id: string
-    userId: string
-    title: string
-    message: string
-    isRead: boolean
-    createdAt: string
-    user?: { name: string; username: string; email: string }
-}
+type UserData = AdminUserRow
+type SentNotif = AdminNotificationRow
 
 type Tab = 'send' | 'history'
 
