@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import api from "../../api/axios";
 import "./Register.css";
 import { useToastContext } from '../../context/ToastContext';
+import { imageUrl } from '../../utils/image'
 import { useTranslation } from 'react-i18next';
 import { User, Mail, UserCheck, Lock, Eye, EyeOff, Sparkles, Heart, ArrowRight } from "lucide-react";
 
@@ -123,7 +124,7 @@ export default function Register() {
 
           <div className="visual-avatar-ring">
             <img
-              src="https://res.cloudinary.com/dwagqm8ha/image/upload/v1779721351/WhatsApp_Image_2026-05-25_at_23.01.24_q65fkc.jpg"
+              src={imageUrl('https://res.cloudinary.com/dwagqm8ha/image/upload/v1779721351/WhatsApp_Image_2026-05-25_at_23.01.24_q65fkc.jpg', { w: 192 }) ?? undefined}
               alt="Elysia Portrait"
               className="visual-avatar-img"
             />
@@ -145,7 +146,7 @@ export default function Register() {
               title="Click me for a sweet note!🌸"
             >
               <img
-                src="https://res.cloudinary.com/dwagqm8ha/image/upload/v1779720328/250_wolupe.png"
+                src={imageUrl('https://res.cloudinary.com/dwagqm8ha/image/upload/v1779720328/250_wolupe.png', { w: 256 }) ?? undefined}
                 alt="Elysia Chibi"
                 className="chibi-image"
               />
@@ -160,7 +161,7 @@ export default function Register() {
             <div className="mobile-logo-header">
               <div className="logo-ring-mini">
                 <img
-                  src="https://res.cloudinary.com/dwagqm8ha/image/upload/v1779720330/part-four-traced-even-more-symbol-and-stigmata-from-honkai-v0-bwybasca0sc71_png_q0mbsq.png"
+                  src={imageUrl('https://res.cloudinary.com/dwagqm8ha/image/upload/v1779720330/part-four-traced-even-more-symbol-and-stigmata-from-honkai-v0-bwybasca0sc71_png_q0mbsq.png', { w: 128 }) ?? undefined}
                   alt="Elysia Logo"
                   className="logo-img-mini"
                 />
@@ -306,7 +307,7 @@ export default function Register() {
           {/* Decorative flower emblem at bottom (from mockup) */}
           <div className="form-bottom-emblem-container">
             <img
-              src="https://res.cloudinary.com/dwagqm8ha/image/upload/v1779720330/part-four-traced-even-more-symbol-and-stigmata-from-honkai-v0-bwybasca0sc71_png_q0mbsq.png"
+              src={imageUrl('https://res.cloudinary.com/dwagqm8ha/image/upload/v1779720330/part-four-traced-even-more-symbol-and-stigmata-from-honkai-v0-bwybasca0sc71_png_q0mbsq.png', { w: 128 }) ?? undefined}
               alt="Elysia Flower Emblem"
               className="bottom-emblem-flower"
             />
@@ -318,7 +319,7 @@ export default function Register() {
               <p>{ELYSIA_REGISTER_QUOTES[quoteIndex].text}</p>
             </div>
             <img
-              src="https://res.cloudinary.com/dwagqm8ha/image/upload/v1779720328/250_wolupe.png"
+              src={imageUrl('https://res.cloudinary.com/dwagqm8ha/image/upload/v1779720328/250_wolupe.png', { w: 256 }) ?? undefined}
               alt="Elysia Chibi Mobile"
               className={`mobile-chibi-img ${wiggle ? 'wiggle' : ''}`}
             />

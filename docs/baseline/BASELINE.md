@@ -152,6 +152,31 @@ Rincian payload per buku (`page.json`):
 
 ---
 
+## 5b. Hasil setelah Q19–Q24 (diukur ulang 2026-12-06)
+
+Lighthouse mobile `/login` — pembanding langsung dengan §4:
+
+| Metrik | Baseline (Q00) | Sekarang | Δ |
+|---|---:|---:|---:|
+| Performance | 56 | **79–80** | +23 |
+| FCP | 3,4 s | 2,2–2,6 s | −1,0 s |
+| LCP | **11,5 s** | **4,3 s** | −7,2 s |
+| TBT | 440 ms | 50–60 ms | −390 ms |
+| CLS | 0 | 0 | — |
+| Total weight | 2.015 KiB | **304 KiB** | **−85%** |
+| Request | 15 | 24 (file kecil) | +9 |
+| Font pihak ketiga | 2 file gstatic | **0** (self-host, 160 KB) | — |
+
+Payload API:
+
+| Endpoint | Baseline | Sekarang |
+|---|---:|---:|
+| `/books/paginated?page=1&limit=12` | 4.750.576 B | **10.432 B** |
+| `/books/book-18` | 2.821.312 B | **420 B** |
+| `/chapters` | ~215 KB | ~16 KB |
+
+Bundle: entry JS 806 kB (220 kB gzip) → **310 kB (99 kB gzip)**, 83 chunk.
+
 ## 6. Ringkasan selisih target
 
 | Metrik | Sekarang | Target | Quest |

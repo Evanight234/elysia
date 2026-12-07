@@ -30,6 +30,23 @@ const CACHE_NS = 'books'
 const TTL = { list: 60, detail: 120, stats: 300 } as const
 
 export const bookRoute = new Elysia({ prefix: '/books' })
+    /**
+     * Header cache untuk response publik yang sudah dilindungi Redis (Quest 23).
+     * `s-maxage` dipakai CDN Vercel; `Vary: Authorization` memastikan cache
+     * tidak pernah menyajikan respons milik user lain (detail per-user = BYPASS).
+     */
+    .onAfterHandle(({ set, request }) => {
+        const xCache = set.headers['X-Cache']
+        if (!xCache || request.method !== 'GET') return
+
+        if (xCache === 'BYPASS') {
+            set.headers['Cache-Control'] = 'private, no-store'
+            return
+        }
+
+        set.headers['Cache-Control'] = 'public, s-maxage=60, stale-while-revalidate=300'
+        set.headers['Vary'] = 'Authorization'
+    })
     .use(
         jwt({
             name: 'jwt',

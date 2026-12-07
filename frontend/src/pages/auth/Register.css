@@ -1,5 +1,4 @@
 /* Register.css - Elysia App Premium Redesign */
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap');
 
 :root {
   --primary-pink: #ec4899;
@@ -24,7 +23,7 @@
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, rgba(253, 242, 248, 0.45) 0%, rgba(251, 207, 232, 0.25) 100%),
-    url('https://res.cloudinary.com/dwagqm8ha/image/upload/v1779721988/honkai-impact-artwork-honkai-impact-3rd-fan-art-elysia-honkai-impact-3rd-hd-wallpaper-a3788d9077777718d3ff50b4efab251a_xrefrv.jpg') no-repeat center center / cover;
+    url('https://res.cloudinary.com/dwagqm8ha/image/upload/f_auto,q_auto,w_1280/v1779721988/honkai-impact-artwork-honkai-impact-3rd-fan-art-elysia-honkai-impact-3rd-hd-wallpaper-a3788d9077777718d3ff50b4efab251a_xrefrv.jpg') no-repeat center center / cover;
   font-family: var(--font-body);
   position: relative;
   overflow: hidden;

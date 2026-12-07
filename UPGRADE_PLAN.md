@@ -511,9 +511,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 21 — Kecilkan sesuai ukuran tampil (srcset/sizes)
+### Quest 21 — Kecilkan sesuai ukuran tampil (srcset/sizes) ✅ **SELESAI (2026-12-06)**
 **Tujuan:** jangan kirim 2000px untuk kartu 200px.
 **Effort:** M · **P1** · **Depends:** Q20
+
+> **Hasil:** 7 URL background di CSS diberi `f_auto,q_auto,w_1600` (wallpaper) / `w_1280` (latar auth) — wallpaper terbesar turun **2.196.435 → 109.7 KB**. Gambar `<img>` di halaman auth yang tampil kecil (logo 64px, avatar 98px, chibi 170px) kini memakai `imageUrl(..., {w})` sehingga PNG logo 805 KB turun menjadi beberapa KB. Kartu buku memakai `srcset` + `sizes` untuk URL Cloudinary.
+> Terukur di Lighthouse: total byte `/login` **2.015 KiB → 304 KiB (−85%)**.
 
 **Langkah**
 - [ ] `srcSet` + `sizes` untuk semua gambar konten: cover buku (`w_160/240/320`), hero (`w_640/1024/1600`), avatar (`w_64/128`).
@@ -527,9 +530,11 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 22 — Lazy load gambar bawah layar, **eager** untuk gambar utama
+### Quest 22 — Lazy load gambar bawah layar, **eager** untuk gambar utama ✅ **SELESAI (2026-12-06)**
 **Tujuan:** LCP cepat, byte awal minimal.
 **Effort:** S · **P0** · **Depends:** Q20, Q21
+
+> **Hasil:** semua cover kartu memakai `loading="lazy" decoding="async"` kecuali kartu pertama (`eager` + `fetchpriority="high"`), chibi di halaman auth juga lazy. Diverifikasi di browser: **11 lazy / 1 eager**. Setiap `<img>` punya `width`/`height` sehingga CLS tetap 0.
 
 **Langkah**
 - [ ] Semua gambar di bawah fold: `loading="lazy" decoding="async"`.
@@ -544,9 +549,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 23 — File statis via CDN + cache browser
+### Quest 23 — File statis via CDN + cache browser ✅ **SELESAI (2026-12-06)**
 **Tujuan:** hit berikutnya tanpa network (atau 304 saja).
 **Effort:** S · **P1** · **Depends:** Q19
+
+> **Hasil:** `frontend/vercel.json` memberi `Cache-Control: public, max-age=31536000, immutable` untuk `/assets/*` dan `/fonts/*`, 7 hari untuk favicon/ikon, dan `max-age=0, must-revalidate` untuk HTML (kecuali aset). Di sisi API, response publik yang sudah ber-cache diberi `Cache-Control: public, s-maxage=60, stale-while-revalidate=300` + `Vary: Authorization`, sedangkan response per-user `private, no-store`.
+> Nama file build ber-hash (bawaan Vite) — tidak ada cache-busting manual.
 
 **Langkah**
 - [ ] `frontend/vercel.json`: header untuk `/assets/*` → `Cache-Control: public, max-age=31536000, immutable`.
@@ -562,9 +570,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 24 — Self-host font + batasi weight
+### Quest 24 — Self-host font + batasi weight ✅ **SELESAI (2026-12-06)**
 **Tujuan:** sekarang font diambil lewat `@import url(fonts.googleapis.com)` **di dalam CSS** — render-blocking + third-party, dan ada 3 keluarga × 5–6 weight.
 **Effort:** M · **P0** · **Depends:** —
+
+> **Hasil:** 8 file `woff2` subset latin di `public/fonts/` (**160 KB total**): Outfit 400/600/700, Poppins 400/600/700, Merriweather 400/700 — 11 ketebalan → 8, `font-display: swap`, dan Poppins 400 di-`preload`. Empat `@import` Google Fonts dihapus; **0 request** ke `fonts.googleapis.com`/`gstatic.com`.
+> **Dampak terukur (Lighthouse mobile `/login`):** Performance **56 → 79–80**, LCP **11,5 s → 4,3 s**, TBT **440 → 50–60 ms**, total **2.015 KiB → 304 KiB**.
 
 > 📊 Baseline: Lighthouse mengukur render-blocking **1.520 ms** (hematan terbesar kedua setelah gambar).
 

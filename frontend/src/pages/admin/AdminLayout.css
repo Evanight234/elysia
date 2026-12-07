@@ -298,7 +298,7 @@
 body.home-wallpaper-active .admin-root {
     background:
         linear-gradient(135deg, rgba(253, 242, 248, 0.45) 0%, rgba(251, 207, 232, 0.35) 100%),
-        var(--admin-bg, url('https://res.cloudinary.com/dxdon9nfs/image/upload/v1780152558/wallpaperflare.com_wallpaper_kitej3.jpg')) no-repeat center center / cover fixed !important;
+        var(--admin-bg, url('https://res.cloudinary.com/dxdon9nfs/image/upload/f_auto,q_auto,w_1600/v1780152558/wallpaperflare.com_wallpaper_kitej3.jpg')) no-repeat center center / cover fixed !important;
 }
 
 /* ── Pink Live Aurora Overlay ── */
@@ -592,7 +592,7 @@ body.home-wallpaper-active .admin-root .pagination-btn.active {
     body.home-wallpaper-active .admin-root {
         background:
             linear-gradient(135deg, rgba(253, 242, 248, 0.45) 0%, rgba(251, 207, 232, 0.35) 100%),
-            var(--admin-bg, url('https://res.cloudinary.com/dxdon9nfs/image/upload/v1780151629/download_26_eel7g2.jpg')) no-repeat center top / cover scroll !important;
+            var(--admin-bg, url('https://res.cloudinary.com/dxdon9nfs/image/upload/f_auto,q_auto,w_1600/v1780151629/download_26_eel7g2.jpg')) no-repeat center top / cover scroll !important;
         background-size: 100% 100vh !important;
     }
 
@@ -639,4 +639,4 @@ body.home-wallpaper-active .admin-root .pagination-btn.active {
         padding: 0.85rem;
     }
 }
-
+
