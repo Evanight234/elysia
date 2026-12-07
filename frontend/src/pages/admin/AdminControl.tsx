@@ -6,6 +6,7 @@ import './AdminPage.css'
 import { useTranslation } from 'react-i18next'
 import { useToastContext } from '../../context/ToastContext'
 import { useSidebarState } from '../../hooks/useSidebarState'
+import { TableSkeleton } from '../../components/ui/Skeleton'
 
 import type { AdminUserRow } from '@shared/api-types'
 
@@ -166,10 +167,7 @@ export default function AdminUserControl() {
         </div>
 
         {loading ? (
-          <div className="admin-loading">
-            <Loader2 size={28} className="spin" />
-            <p style={{ marginTop: '0.5rem', color: '#d1a0b8' }}>{t('common.loading')}...</p>
-          </div>
+          <TableSkeleton rows={8} cols={5} />
         ) : users.length === 0 ? (
           <div className="admin-empty">
             {search ? `${t('admin.empty-user')} "${search}"` : t('common.noUsers')}

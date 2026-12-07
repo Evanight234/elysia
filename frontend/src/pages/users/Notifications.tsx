@@ -6,6 +6,7 @@ import api from '../../api/axios';
 import { useTranslation } from 'react-i18next';
 import { useToastContext } from '../../context/ToastContext';
 import { useSidebarState } from '../../hooks/useSidebarState';
+import { ListSkeleton } from '../../components/ui/Skeleton';
 
 
 import type { NotificationDTO as Notification, Pagination } from '@shared/api-types'
@@ -139,10 +140,7 @@ export default function Notifications() {
 
       <div className="notif-list">
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '3rem' }}>
-            <Loader2 size={32} className="spin" style={{ animation: 'spin 1s linear infinite' }} />
-            <p style={{ marginTop: '0.5rem', color: '#999' }}>{t('notifications.loading')}</p>
-          </div>
+          <ListSkeleton count={5} />
         ) : notifications.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '3rem', color: '#999' }}>
             <Info size={40} />

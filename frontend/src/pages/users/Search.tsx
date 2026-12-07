@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useToastContext } from '../../context/ToastContext';
 import { translateCategory } from '../../utils/categoryHelper';
 import { useSidebarState } from '../../hooks/useSidebarState';
+import { BookGridSkeleton } from '../../components/ui/Skeleton';
 
 import type { BookSummary, Pagination } from '@shared/api-types'
 
@@ -217,7 +218,9 @@ export default function Search() {
             </div>
           )}
         </section>
-      ) : query && !loading ? (
+      ) : loading && query ? (
+        <BookGridSkeleton count={8} />
+      ) : query ? (
         <div className="empty-state">
           <p>{t('search.empty-search')} "{query}".</p>
         </div>

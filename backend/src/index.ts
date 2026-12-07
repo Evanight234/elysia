@@ -50,6 +50,11 @@ const app = new Elysia()
       set.status = 404
       return errorResponse('Route tidak ditemukan', 404)
     }
+    // Request dibatalkan / timeout → 504 supaya klien tahu boleh retry (Quest 11)
+    if (code === 'TIMEOUT' || code === 'ABORTED') {
+      set.status = 504
+      return errorResponse('Permintaan melewati batas waktu server', 504)
+    }
     // Jika middleware sudah menetapkan status 4xx (seperti 401 / 403), pertahankan status dan pesan tersebut
     const rawStatus = typeof set.status === 'number' ? set.status : Number(set.status)
     if (!isNaN(rawStatus) && rawStatus >= 400 && rawStatus < 500) {

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { useToastContext } from '../../context/ToastContext'
 import { translateCategory } from '../../utils/categoryHelper'
 import { useSidebarState } from '../../hooks/useSidebarState'
+import { BookDetailSkeleton } from '../../components/ui/Skeleton'
 
 import type { BookDetail, ChapterSummary } from '@shared/api-types'
 
@@ -52,9 +53,8 @@ export default function BookDetail() {
     if (loading) {
         return (
             <UserLayout>
-                <div className="empty-state">
-                    <Loader2 size={32} className="spin" />
-                    <p>{t('bookDetail.loading')}</p>
+                <div className="user-page-container">
+                    <BookDetailSkeleton />
                 </div>
             </UserLayout>
         )

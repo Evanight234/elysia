@@ -1,0 +1,188 @@
+/* Skeleton loading (Quest 14) — shimmer halus, tanpa layout shift. */
+
+.skel {
+  position: relative;
+  overflow: hidden;
+  background: rgba(219, 39, 119, 0.09);
+  border-radius: 10px;
+  display: block;
+}
+
+.skel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: skel-shimmer 1.35s infinite;
+}
+
+@keyframes skel-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* ── Bentuk dasar ─────────────────────────────────────────── */
+.skel-line {
+  height: 14px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+}
+
+.skel-line.skel-sm {
+  height: 11px;
+}
+
+.skel-line.skel-title {
+  height: 22px;
+  border-radius: 10px;
+}
+
+.skel-cover {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+
+.skel-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.skel-square {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+.skel-btn {
+  width: 150px;
+  height: 44px;
+  border-radius: 999px;
+}
+
+/* ── Komposisi ────────────────────────────────────────────── */
+.skel-card {
+  pointer-events: none;
+  cursor: default;
+}
+
+.skel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skel-row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  pointer-events: none;
+  cursor: default;
+}
+
+.skel-row-body {
+  flex: 1;
+  padding-top: 4px;
+}
+
+.skel-table {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 0;
+}
+
+.skel-table-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 18px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(253, 242, 248, 0.6);
+}
+
+.skel-table-row .skel-line {
+  margin-bottom: 0;
+}
+
+.skel-detail {
+  padding: 8px 0 24px;
+}
+
+.skel-detail-top {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+  margin-bottom: 28px;
+}
+
+.skel-detail-cover {
+  width: 220px;
+  aspect-ratio: 2 / 3;
+  border-radius: 20px;
+  flex: 0 0 auto;
+}
+
+.skel-detail-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.skel-detail-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.skel-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.skel-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 760px;
+}
+
+.skel-chapter .skel-line {
+  margin-bottom: 0;
+}
+
+.skel-stat {
+  pointer-events: none;
+}
+
+/* ── Aksesibilitas ────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .skel::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .skel-detail-top {
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .skel-detail-cover {
+    width: 140px;
+  }
+}

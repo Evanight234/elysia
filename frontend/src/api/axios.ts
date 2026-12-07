@@ -21,16 +21,38 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// 401 (token expired/invalid) → paksa logout
+// 401 → logout; GET yang gagal karena jaringan/5xx → retry dengan backoff (Quest 11)
+const RETRY_LIMIT = 2
+
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
+  async (error) => {
+    const config = (error.config ?? {}) as typeof error.config & { __retryCount?: number }
+    const method = (config.method || 'get').toLowerCase()
+    const status = error.response?.status
+
+    if (status === 401) {
       useAuthStore.getState().logout()
       if (!window.location.pathname.startsWith('/login')) {
         window.location.href = '/login'
       }
+      return Promise.reject(error)
     }
+
+    // Hanya GET idempoten yang diulang: mutasi (POST/PATCH/DELETE) tidak boleh
+    // dieksekusi dua kali hanya karena jaringannya lambat.
+    const retryable =
+      method === 'get' &&
+      !config.signal?.aborted &&
+      (!status || status >= 500) &&
+      (config.__retryCount ?? 0) < RETRY_LIMIT
+
+    if (retryable) {
+      config.__retryCount = (config.__retryCount ?? 0) + 1
+      await new Promise((resolve) => setTimeout(resolve, 300 * config.__retryCount!))
+      return api.request(config)
+    }
+
     return Promise.reject(error)
   }
 )

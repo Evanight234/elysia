@@ -5,6 +5,10 @@ import { db } from '../../db'
 import { chapters } from '../../db/schema'
 import { count, eq, sql } from 'drizzle-orm'
 import type { Paged, ServerAdminChapterRow } from '../../../../shared/api-types'
+import { invalidate } from '../../utils/cache'
+
+// Chapter baru/hapus mengubah daftar chapter di detail buku → cache katalog basi
+const invalidateCatalog = () => invalidate('books')
 import { successResponse, errorResponse, formatDbError } from '../../utils/response'
 
 export const chapterRoute = new Elysia({ prefix: '/chapters' })
@@ -79,6 +83,7 @@ export const chapterRoute = new Elysia({ prefix: '/chapters' })
                         content: body.content,
                     })
                     .returning()
+                await invalidateCatalog()
                 set.status = 201
                 return successResponse(ch, 'Chapter berhasil ditambahkan')
             } catch (err: any) {
@@ -105,6 +110,7 @@ export const chapterRoute = new Elysia({ prefix: '/chapters' })
                 .where(eq(chapters.id, params.id))
                 .returning()
             if (!deleted) { set.status = 404; return errorResponse('Chapter tidak ditemukan', 404) }
+            await invalidateCatalog()
             return successResponse(deleted, 'Chapter berhasil dihapus')
         } catch (err: any) {
             set.status = 500

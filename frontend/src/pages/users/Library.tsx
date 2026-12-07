@@ -6,6 +6,7 @@ import api from '../../api/axios'
 import './UserPages.css'
 import { useTranslation } from 'react-i18next'
 import { useSidebarState } from '../../hooks/useSidebarState'
+import { BookGridSkeleton } from '../../components/ui/Skeleton'
 
 type Tab = 'favorite' | 'lastRead'
 
@@ -132,10 +133,7 @@ export default function Library() {
 
       <section className="library-section">
         {loading ? (
-          <div className="empty-state">
-            <Loader2 size={32} className="spin" />
-            <p>{t('library.loading')}</p>
-          </div>
+          <BookGridSkeleton count={8} />
         ) : items.length > 0 ? (
           <>
             <div className="book-grid">

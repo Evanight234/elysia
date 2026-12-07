@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { useToastContext } from '../../context/ToastContext'
 import { translateCategory } from '../../utils/categoryHelper'
 import { useSidebarState } from '../../hooks/useSidebarState'
+import { TableSkeleton } from '../../components/ui/Skeleton'
 
 // ─── Tipe Data ───────────────────────────────────────────
 import type { BookSummary } from '@shared/api-types'
@@ -230,10 +231,7 @@ export default function AdminBooks() {
                 </div>
 
                 {loading ? (
-                    <div className="admin-loading">
-                        <Loader2 size={28} className="spin" />
-                        <p style={{ marginTop: '0.5rem', color: '#d1a0b8' }}>{t('settings.loadingB')}</p>
-                    </div>
+                    <TableSkeleton rows={6} cols={6} />
                 ) : books.length === 0 ? (
                     <div className="admin-empty">
                         <BookOpen size={32} style={{ opacity: 0.3, marginBottom: '0.5rem' }} />

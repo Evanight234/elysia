@@ -6,6 +6,7 @@ import api from '../../api/axios'
 import './ReadChapter.css'
 import { useTranslation } from 'react-i18next'
 import { useToastContext } from '../../context/ToastContext'
+import { ChapterSkeleton } from '../../components/ui/Skeleton'
 
 // ── Tipe Data ──────────────────────────────────────────────
 import type { ChapterDetail, ChapterSummary, Paragraph as ParagraphDTO } from '@shared/api-types'
@@ -154,9 +155,8 @@ export default function ReadChapter() {
 
     if (loading) {
         return (
-            <div className="reader-root loading">
-                <Loader2 className="animate-spin" size={40} />
-                <p>{t('readChapter.loading')}</p>
+            <div className="reader-root">
+                <ChapterSkeleton lines={16} />
             </div>
         )
     }

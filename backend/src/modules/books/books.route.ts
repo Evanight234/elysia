@@ -19,6 +19,11 @@ import {
 import { createBookSchema, UpdateBookSchema } from './books.Schema'
 import { successResponse, errorResponse, formatDbError } from '../../utils/response'
 import { NewBook } from '../../db/schema'
+import { cached, invalidate } from '../../utils/cache'
+
+/** Namespace cache katalog — semua key buku ikut basi saat data berubah. */
+const CACHE_NS = 'books'
+const TTL = { list: 60, detail: 120, stats: 300 } as const
 
 export const bookRoute = new Elysia({ prefix: '/books' })
     .use(
@@ -44,8 +49,9 @@ export const bookRoute = new Elysia({ prefix: '/books' })
     .get('/', async ({ query, set }) => {
         try {
             const limit = Math.min(Math.max(Number(query.limit) || 100, 1), 200)
-            const data = await getAllBooks(limit)
-            return successResponse(data)
+            const { value, hit } = await cached(CACHE_NS, `all:${limit}`, TTL.list, () => getAllBooks(limit))
+            set.headers['X-Cache'] = hit ? 'HIT' : 'MISS'
+            return successResponse(value)
         } catch (error: any) {
             set.status = 500
             return errorResponse(formatDbError(error), 500)
@@ -57,8 +63,11 @@ export const bookRoute = new Elysia({ prefix: '/books' })
         try {
             const page = Math.max(Number(query.page) || 1, 1)
             const limit = Math.min(Math.max(Number(query.limit) || 10, 1), 100)
-            const data = await getBooksPaginated(page, limit)
-            return successResponse(data)
+            const { value, hit } = await cached(CACHE_NS, `page:${page}:${limit}`, TTL.list, () =>
+                getBooksPaginated(page, limit)
+            )
+            set.headers['X-Cache'] = hit ? 'HIT' : 'MISS'
+            return successResponse(value)
         } catch (error: any) {
             set.status = 500
             return errorResponse(formatDbError(error), 500)
@@ -74,11 +83,15 @@ export const bookRoute = new Elysia({ prefix: '/books' })
                 if (query.page || query.limit) {
                     const page = Math.max(Number(query.page) || 1, 1)
                     const limit = Math.min(Math.max(Number(query.limit) || 10, 1), 100)
-                    const data = await searchBooksPaginated(q, page, limit)
-                    return successResponse(data)
+                    const { value, hit } = await cached(CACHE_NS, `search:${q}:${page}:${limit}`, 30, () =>
+                        searchBooksPaginated(q, page, limit)
+                    )
+                    set.headers['X-Cache'] = hit ? 'HIT' : 'MISS'
+                    return successResponse(value)
                 }
-                const data = await searchBooks(q)
-                return successResponse(data)
+                const { value, hit } = await cached(CACHE_NS, `search:${q}:all`, 30, () => searchBooks(q))
+                set.headers['X-Cache'] = hit ? 'HIT' : 'MISS'
+                return successResponse(value)
             } catch (error: any) {
                 set.status = 500
                 return errorResponse(formatDbError(error), 500)
@@ -94,9 +107,22 @@ export const bookRoute = new Elysia({ prefix: '/books' })
     )
 
     // GET /books/:id
+    // Hanya response anonim yang di-cache: untuk user login, isLiked /
+    // lastChapterRead bersifat per-user sehingga tidak boleh dibagi.
     .get('/:id', async ({ params, set, user }) => {
         try {
-            const data = await getBookById(params.id, user?.id)
+            let data
+            if (user?.id) {
+                data = await getBookById(params.id, user.id)
+                set.headers['X-Cache'] = 'BYPASS'
+            } else {
+                const result = await cached(CACHE_NS, `detail:${params.id}`, TTL.detail, () =>
+                    getBookById(params.id)
+                )
+                data = result.value
+                set.headers['X-Cache'] = result.hit ? 'HIT' : 'MISS'
+            }
+
             if (!data) {
                 set.status = 404
                 return errorResponse('Buku tidak ditemukan', 404)
@@ -148,8 +174,9 @@ export const bookRoute = new Elysia({ prefix: '/books' })
         // GET /books/admin/stats — statistik agregat buku
         .get('/admin/stats', async ({ set }) => {
             try {
-                const data = await getAdminBookStats()
-                return successResponse(data)
+                const { value, hit } = await cached(CACHE_NS, 'admin:stats', TTL.stats, () => getAdminBookStats())
+                set.headers['X-Cache'] = hit ? 'HIT' : 'MISS'
+                return successResponse(value)
             } catch (error: any) {
                 set.status = 500
                 return errorResponse(formatDbError(error), 500)
@@ -170,6 +197,7 @@ export const bookRoute = new Elysia({ prefix: '/books' })
         .post('/', async ({ body, set }) => {
             try {
                 const data = await createBook(body)
+                await invalidate(CACHE_NS)
                 set.status = 201
                 return successResponse(data, 'Buku berhasil ditambahkan')
             } catch (error: any) {
@@ -181,6 +209,7 @@ export const bookRoute = new Elysia({ prefix: '/books' })
         .put('/:id', async ({ params, body, set }) => {
             try {
                 const data = await updateBook(params.id, body as NewBook)
+                await invalidate(CACHE_NS)
                 return successResponse(data, 'Buku berhasil diupdate')
             } catch (error: any) {
                 set.status = 404
@@ -191,6 +220,7 @@ export const bookRoute = new Elysia({ prefix: '/books' })
         .delete('/:id', async ({ params, set }) => {
             try {
                 const data = await deleteBook(params.id)
+                await invalidate(CACHE_NS)
                 return successResponse(data, 'Buku berhasil dihapus')
             } catch (error: any) {
                 set.status = 404

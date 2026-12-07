@@ -6,6 +6,7 @@ import { Loader2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 
 import './UserPages.css'
 import { useTranslation } from 'react-i18next'
 import { useSidebarState } from '../../hooks/useSidebarState'
+import { BookGridSkeleton } from '../../components/ui/Skeleton'
 
 import type { BookSummary, Pagination } from '@shared/api-types'
 
@@ -104,10 +105,7 @@ export default function Home() {
             <h2 className="section-title">{t("home.recommended")}</h2>
 
             {loading ? (
-              <div className="empty-state">
-                <Loader2 size={32} className="spin" />
-                <p>{t("common.loading")}</p>
-              </div>
+              <BookGridSkeleton count={12} />
             ) : books.length > 0 ? (
               <>
                 <div className="book-grid">

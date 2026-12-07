@@ -5,6 +5,7 @@ import type { NewBook } from '../../db/schema'
 
 import { chapters } from "../../db/schema/chapter";
 
+import { Likes as likes } from '../../db/schema'
 import { checkIsLiked } from './likes.service'
 import type { AdminBookStats, BookSummary, ServerBookDetail, ServerBookPage, ServerRow } from '../../../../shared/api-types'
 export { toggleLike } from './likes.service'
@@ -58,10 +59,14 @@ export const getBooksPaginated = async (page: number = 1, limit: number = 10): P
 }
 
 export const getBookById = async (id: string, userId?: string): Promise<ServerBookDetail | null> => {
-    const [book] = await db.select(bookListColumns).from(books).where(eq(books.id, id))
-    if (!book) return null
+    // Satu round-trip untuk 4 query (Quest 13). Sebelumnya: 1 request untuk
+    // buku lalu 3 request paralel — di neon-http setiap query adalah HTTPS
+    // call terpisah, jadi batching memangkas satu kali pulang-pergi penuh.
+    const likeFilter = userId ? and(eq(likes.userId, userId), eq(likes.bookId, id)) : sql`false`
+    const progressFilter = userId ? and(eq(library.userId, userId), eq(library.bookId, id)) : sql`false`
 
-    const [bookChapters, isLiked, progressRows] = await Promise.all([
+    const [bookRows, chapterRows, likeRows, progressRows] = await db.batch([
+        db.select(bookListColumns).from(books).where(eq(books.id, id)).limit(1),
         // Daftar chapter untuk reader: tanpa `content` (content hanya lewat
         // GET /books/:id/chapters/:number)
         db
@@ -75,15 +80,15 @@ export const getBookById = async (id: string, userId?: string): Promise<ServerBo
             .from(chapters)
             .where(eq(chapters.bookId, id))
             .orderBy(chapters.number),
-        userId ? checkIsLiked(userId, id) : Promise.resolve(false),
-        userId
-            ? db
-                .select({ last: library.lastChapterRead })
-                .from(library)
-                .where(and(eq(library.userId, userId), eq(library.bookId, id)))
-                .limit(1)
-            : Promise.resolve([] as { last: number | null }[]),
-    ])
+        db.select({ id: likes.id }).from(likes).where(likeFilter).limit(1),
+        db.select({ last: library.lastChapterRead }).from(library).where(progressFilter).limit(1),
+    ]) as [any[], any[], any[], any[]]
+
+    const book = bookRows[0]
+    if (!book) return null
+
+    const bookChapters = chapterRows
+    const isLiked = likeRows.length > 0
 
     // library.lastChapterRead is the single source of truth for reading progress
     const rawLast = progressRows[0]?.last
