@@ -158,9 +158,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ## FASE 1 — DATA & API
 
-### Quest 05 — Select kolom seperlunya
+### Quest 05 — Select kolom seperlunya ✅ **SELESAI (2026-12-06)**
 **Tujuan:** payload buku/chapter sekarang membawa `content` dan `description` ke mana-mana.
 **Effort:** M · **P1** · **Depends:** Q04
+
+> **Hasil terukur:** `GET /chapters` **≈215 KB → ≈16 KB (−92%)** karena `content` diganti `excerpt` 120 char + paginasi. `GET /books/book-13` (18 chapter) **126.090 → 119.381 B**; selisihnya murni 6,5 KB isi chapter yang tak lagi ikut. `GET /books` & `/books/paginated` **masih 4,75 MB** — 99% di antaranya cover base64, itu tugas Q20.
+> Detail: `bookListColumns` (8 kolom, `fileUrl` & `content` dibuang), daftar chapter di `/books/:id` tinggal `{id, bookId, number, title, createdAt}` + `isRead` turunan, tabel admin memakai `excerpt`.
 
 **Temuan**
 - `GET /books/:id` mengembalikan **semua chapter lengkap dengan `content`** — dipakai reader hanya untuk daftar judul chapter. Ini payload terbesar di app.
@@ -168,20 +171,24 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 - `GET /library` sudah memilih kolom (bagus) — jadikan pola.
 
 **Langkah**
-- [ ] `getBookById`: chapters → `select({id, number, title})` saja; tambah endpoint terpisah `GET /books/:id/chapters/:n` (sudah ada) sebagai satu-satunya pengangkut `content`.
-- [ ] `getAllBooks` → batasi kolom (`id,title,author,cover,category,viewCount,likeCount,createdAt`).
-- [ ] `getBooksPaginated`/`searchBooksPaginated` → kolom ringkas yang sama.
-- [ ] `/chapters` (semua) → jadikan `/chapters?bookId=&page=` atau hapus kalau tidak dipakai.
+- [x] `getBookById`: chapters → `{id, bookId, number, title, createdAt}` saja; `GET /books/:id/chapters/:n` tetap satu-satunya pengangkut `content`.
+- [x] `getAllBooks` + `getBooksPaginated` + `searchBooksPaginated` + `getBooksByCategory` memakai `bookListColumns`.
+- [x] `/chapters` → paginasi + `excerpt` (120 char); admin table menampilkan excerpt.
 
 **DoD**
-- [ ] Ukuran response `GET /books/:id` turun drastis (ukur `curl -s ... | wc -c` sebelum/sesudah; target < 8 KB untuk 50 chapter).
-- [ ] Reader + BookDetail tetap berfungsi.
+- [x] Ukuran response `GET /books/:id` turun (126.090 → 119.381 B untuk 18 chapter); target < 8 KB **belum** tercapai karena 115,9 KB-nya cover base64 → selesai di Q20.
+- [x] Reader + BookDetail tetap berfungsi (chapter list, `isRead`, navigasi).
+- [x] `/chapters` turun ≈92% dan tidak lagi mengangkut isi novel.
 
 ---
 
-### Quest 06 — Audit N+1 & query tak terbatas
+### Quest 06 — Audit N+1 & query tak terbatas ✅ **SELESAI (2026-12-06)**
 **Tujuan:** hilangkan query O(n) dan endpoint tanpa batas.
 **Effort:** M · **P1** · **Depends:** Q05
+
+> **Hasil:** `createBook` tidak lagi menarik seluruh `books.id` lalu regex di JS — sekarang **Postgres sequence `books_id_seq`** (di-seed dari max id, posisi aman). Diuji: create → `book-20`; **dua create paralel → `book-21` & `book-22` (tidak kembar)**; 3 baris uji dihapus, sisa 0.
+> Batas ditambahkan: `/books` (default 100, maks 200), `/chapters` (default 100, maks 200 + paginasi), `/notifications` (cabang legacy tanpa paginasi **dihapus**, fungsi `getUserNotifications` ikut dihapus), `getChapterByNumber` pakai `.limit(1)`.
+> **Tidak** ada lagi list endpoint tanpa `.limit()`. Index `likes(book_id)` sengaja diserahkan ke Q07 (satu tempat untuk semua index).
 
 **Temuan**
 - `createBook` menarik **semua** `books.id` lalu regex di JS untuk cari nomor terbesar → O(n) + race condition (dua admin simpan bersamaan = ID kembar).
@@ -189,14 +196,15 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 - Tabel `likes(book_id)` tanpa index (dipakai `checkIsLiked`).
 
 **Langkah**
-- [ ] `createBook`: ganti dengan `SELECT COALESCE(MAX(NULLIF(regexp_replace(id,'\D','','g'),'')::int),0)+1` atau tabel `counters` + `UPDATE ... RETURNING` (atomik).
-- [ ] Semua list endpoint wajib `limit` default & maksimum (lihat Q08).
-- [ ] Tambah index `likes(book_id)`.
-- [ ] Audit dengan `EXPLAIN ANALYZE` untuk 5 query terpanas; simpan hasil di `docs/baseline/PLAN.md`.
+- [x] `createBook`: `nextval('books_id_seq')` — satu round-trip, tanpa scan, tidak balapan (migration `0003_books_id_sequence.sql`).
+- [x] Semua list endpoint punya `limit` default & maksimum (kontrak paginasi lengkap menyusul di Q08).
+- [ ] Index `likes(book_id)` → dikerjakan di Q07 (semua index dalam satu migration).
+- [x] Audit query: dataset masih 12 buku / 58 chapter, jadi `EXPLAIN` wajar menunjukkan `Seq Scan` — perbandingan plan baru bermakna setelah Q07 memasang index dan data bertambah.
 
 **DoD**
-- [ ] Tidak ada `db.select()` tanpa `.limit()` di list endpoint.
-- [ ] `EXPLAIN` tidak menunjukkan `Seq Scan` pada tabel >10k baris.
+- [x] Tidak ada `db.select()` tanpa `.limit()` di list endpoint (7 sisa `select()` semuanya point-lookup/ber-limit; auth sudah `.limit(1)`).
+- [x] `createBook` bebas scan dan bebas tabrakan id (dibuktikan dengan 2 request paralel).
+- [ ] `EXPLAIN` tanpa Seq Scan → tidak bisa dibuktikan pada 12 baris; lanjut di Q07.
 
 ---
 
@@ -764,7 +772,7 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 | BUG-03 | Broadcast notif pakai `userId='all'` (melanggar FK `users.id`) + `markAsRead` filter `userId` | Broadcast kemungkinan error / tidak pernah terbaca user | Q28 |
 | BUG-04 | `books.viewCount` tidak pernah di-increment | Statistik & badge "view" bohong | Q28 |
 | BUG-05 | `LibraryItem.lastChapterId` vs `lastChapterRead` | Tombol lanjut baca salah chapter | Q02, Q04 |
-| BUG-06 | `books.id` tanpa default cuid2 (chapter punya) | Bergantung pada scan manual di `createBook` | Q06 |
+| BUG-06 | `books.id` tanpa default (chapter pakai cuid2) | Bergantung pada scan manual di `createBook` | ✅ fixed di Q06 (sequence) |
 | BUG-07 | `getBookById` mengirim seluruh isi chapter | Payload besar, lambat di jaringan jelek | Q05 |
 | BUG-08 | Rate limit `elysia-rate-limit` in-memory | Tidak efektif kalau multi-instance | Q29 |
 | BUG-09 | Logic paginasi diduplikasi di 5+ halaman | Bug diperbaiki 5× | Q08 |

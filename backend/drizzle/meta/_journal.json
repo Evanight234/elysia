@@ -22,6 +22,13 @@
       "when": 1796605002688,
       "tag": "0002_fix_library_last_chapter_read_type",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796607848665,
+      "tag": "0003_books_id_sequence",
+      "breakpoints": true
     }
   ]
 }

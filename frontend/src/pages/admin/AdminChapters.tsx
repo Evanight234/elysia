@@ -13,12 +13,12 @@ import { useToastContext } from '../../context/ToastContext'
 import { useSidebarState } from '../../hooks/useSidebarState'
 
 // ─── Tipe Data ───────────────────────────────────────────
-import type { BookSummary, ChapterRecord } from '@shared/api-types'
+import type { AdminChapterRow, BookSummary } from '@shared/api-types'
 
 type Book = BookSummary
 
-// Baris tabel admin: kolom DB + relasi buku opsional dari join
-type Chapter = ChapterRecord & { book?: { title: string; author: string } }
+// Baris tabel admin: `excerpt` (bukan isi penuh) + relasi buku opsional dari join
+type Chapter = AdminChapterRow & { book?: { title: string; author: string } }
 
 // ─── Step tambah chapter ─────────────────────────────────
 type AddStep = 'selectBook' | 'fillForm'
@@ -55,7 +55,7 @@ export default function AdminChapters() {
                 api.get('/chapters'),   // GET semua chapter
                 api.get('/books'),      // GET semua buku
             ])
-            setChapters(chapRes.data.data || [])
+            setChapters(chapRes.data.data?.items || [])
             setBooks(bookRes.data.data || [])
         } catch (err) {
             console.error('Failed to fetch:', err)
@@ -315,7 +315,7 @@ export default function AdminChapters() {
                                             textOverflow: 'ellipsis',
                                             whiteSpace: 'nowrap',
                                         }}>
-                                            {ch.content.slice(0, 60)}...
+                                            {ch.excerpt.slice(0, 60)}...
                                         </span>
                                     </td>
 

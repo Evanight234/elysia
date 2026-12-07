@@ -19,6 +19,7 @@ Menjadikan alur migrasi reproducible adalah bagian dari **Quest 07**.
 | `0000_silky_jack_murdock` (snapshot 0000) | Baseline 10 tabel | diterapkan (via push) |
 | `0001_drop_paragraph_comments_and_reading_progress.sql` | `DROP TABLE paragraph_comments, reading_progress` | ✅ diterapkan (Quest 01/02) |
 | `0002_fix_library_last_chapter_read_type.sql` | `ALTER COLUMN library.last_chapter_read text → integer` | ✅ diterapkan (Quest 02) |
+| `0003_books_id_sequence.sql` | `CREATE SEQUENCE books_id_seq` + seed dari max id | ✅ diterapkan (Quest 06) |
 | `manual/0001_search_and_library_optimization.sql` | `pg_trgm` + GIN index + composite index library | ✅ index ada di DB, **tidak** ada di `_journal.json` → dipindah ke `manual/` agar tidak bentrok nomor |
 
 ## Aturan

@@ -118,6 +118,21 @@ export interface ChapterRecord extends ChapterSummary {
   createdAt: string
 }
 
+/**
+ * Baris daftar chapter admin: isi chapter dipangkas backend jadi `excerpt`
+ * supaya tabel tidak mengangkut seluruh novel (Quest 05).
+ */
+export interface AdminChapterRow {
+  id: string
+  bookId: string
+  number: number
+  title: string
+  excerpt: string
+  createdAt: string
+}
+
+export type ServerAdminChapterRow = Omit<AdminChapterRow, 'createdAt'> & { createdAt: Date }
+
 // ── Library ──────────────────────────────────────────────────────────────
 export interface LibraryBook {
   id: string
@@ -191,8 +206,10 @@ export interface LikeResult {
 export type ServerRow<T> = Omit<T, 'createdAt'> & { createdAt: Date }
 export type ServerBookPage = { books: ServerRow<BookSummary>[]; pagination: Pagination }
 export type ServerChapterRow = Omit<ChapterRecord, 'createdAt'> & { createdAt: Date }
-export type ServerBookDetail = Omit<BookDetail, 'createdAt' | 'chapters'> & {
+/** Chapter tanpa `content` — dipakai daftar chapter di halaman detail buku. */
+export type ServerChapterSummary = Omit<ChapterSummary, 'createdAt'> & { createdAt: Date }
+export type ServerBookDetail = Omit<BookDetail, 'createdAt' | 'chapters' | 'fileUrl'> & {
   createdAt: Date
-  chapters: ServerChapterRow[]
+  chapters: ServerChapterSummary[]
 }
 export type ServerLibraryItem = Omit<LibraryItem, 'addedAt'> & { addedAt: Date }

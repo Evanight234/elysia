@@ -39,16 +39,18 @@ export const bookRoute = new Elysia({ prefix: '/books' })
 
     // ── PUBLIC ROUTES ─────────────────────────────────────
 
-    // GET /books
-    .get('/', async ({ set }) => {
+    // GET /books — dibatasi (default 100, maks 200) supaya tidak pernah
+    // mengembalikan seluruh tabel tanpa batas (Quest 06)
+    .get('/', async ({ query, set }) => {
         try {
-            const data = await getAllBooks()
+            const limit = Math.min(Math.max(Number(query.limit) || 100, 1), 200)
+            const data = await getAllBooks(limit)
             return successResponse(data)
         } catch (error: any) {
             set.status = 500
             return errorResponse(formatDbError(error), 500)
         }
-    })
+    }, { query: t.Object({ limit: t.Optional(t.String()) }) })
 
     // GET /books/paginated?page=1&limit=10
     .get('/paginated', async ({ query, set }) => {

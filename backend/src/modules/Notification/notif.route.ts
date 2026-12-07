@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia'
 import { authMiddleware } from '../../middleware/auth.middleware'
 import { adminOnly } from '../../middleware/role.middleware'
-import { getUserNotifications, getUserNotificationsPaginated, sendNotification, markAsRead, markAllAsRead } from './notif.service'
+import { getUserNotificationsPaginated, sendNotification, markAsRead, markAllAsRead } from './notif.service'
 import { successResponse, errorResponse, formatDbError } from '../../utils/response'
 
 export const notifRoute = new Elysia({ prefix: '/notifications' })
@@ -10,13 +10,10 @@ export const notifRoute = new Elysia({ prefix: '/notifications' })
     .use(authMiddleware)
     .get('/', async ({ user, query, set }) => {
         try {
-            if (query.page || query.limit) {
-                const page = Math.max(Number(query.page) || 1, 1)
-                const limit = Math.min(Math.max(Number(query.limit) || 5, 1), 100)
-                const data = await getUserNotificationsPaginated(user.id, page, limit)
-                return successResponse(data)
-            }
-            const data = await getUserNotifications(user.id)
+            // Selalu dipaginasi — cabang "semua notifikasi" tanpa batas dihapus (Quest 06)
+            const page = Math.max(Number(query.page) || 1, 1)
+            const limit = Math.min(Math.max(Number(query.limit) || 5, 1), 100)
+            const data = await getUserNotificationsPaginated(user.id, page, limit)
             return successResponse(data)
         } catch (error: any) {
             set.status = 500

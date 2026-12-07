@@ -6,11 +6,29 @@ import type { NewBook } from '../../db/schema'
 import { chapters } from "../../db/schema/chapter";
 
 import { checkIsLiked } from './likes.service'
-import type { AdminBookStats, ServerBookDetail, ServerBookPage } from '../../../../shared/api-types'
+import type { AdminBookStats, BookSummary, ServerBookDetail, ServerBookPage, ServerRow } from '../../../../shared/api-types'
 export { toggleLike } from './likes.service'
 
-export const getAllBooks = async () => {
-    return await db.select().from(books).orderBy(books.createdAt)
+/**
+ * Kolom yang benar-benar dipakai kartu/list buku. `content` chapter dan
+ * `fileUrl` sengaja tidak diambil — keduanya tidak dipakai UI list dan
+ * membuat payload membengkak (Quest 05).
+ */
+const bookListColumns = {
+    id: books.id,
+    title: books.title,
+    author: books.author,
+    description: books.description,
+    cover: books.cover,
+    category: books.category,
+    viewCount: books.viewCount,
+    likeCount: books.likeCount,
+    createdAt: books.createdAt,
+}
+
+export const getAllBooks = async (limit: number = 100): Promise<ServerRow<BookSummary>[]> => {
+    const capped = Math.min(Math.max(limit, 1), 200)
+    return await db.select(bookListColumns).from(books).orderBy(books.createdAt).limit(capped)
 }
 
 export const getBooksPaginated = async (page: number = 1, limit: number = 10): Promise<ServerBookPage> => {
@@ -19,7 +37,7 @@ export const getBooksPaginated = async (page: number = 1, limit: number = 10): P
     // Execute count and paginated select concurrently in parallel
     const [countResult, data] = await Promise.all([
         db.select({ total: count() }).from(books),
-        db.select()
+        db.select(bookListColumns)
             .from(books)
             .orderBy(books.createdAt)
             .limit(limit)
@@ -40,11 +58,23 @@ export const getBooksPaginated = async (page: number = 1, limit: number = 10): P
 }
 
 export const getBookById = async (id: string, userId?: string): Promise<ServerBookDetail | null> => {
-    const [book] = await db.select().from(books).where(eq(books.id, id))
+    const [book] = await db.select(bookListColumns).from(books).where(eq(books.id, id))
     if (!book) return null
 
     const [bookChapters, isLiked, progressRows] = await Promise.all([
-        db.select().from(chapters).where(eq(chapters.bookId, id)).orderBy(chapters.number),
+        // Daftar chapter untuk reader: tanpa `content` (content hanya lewat
+        // GET /books/:id/chapters/:number)
+        db
+            .select({
+                id: chapters.id,
+                bookId: chapters.bookId,
+                number: chapters.number,
+                title: chapters.title,
+                createdAt: chapters.createdAt,
+            })
+            .from(chapters)
+            .where(eq(chapters.bookId, id))
+            .orderBy(chapters.number),
         userId ? checkIsLiked(userId, id) : Promise.resolve(false),
         userId
             ? db
@@ -72,7 +102,7 @@ export const getBookById = async (id: string, userId?: string): Promise<ServerBo
 
 export const searchBooks = async (query: string) => {
     return await db
-        .select()
+        .select(bookListColumns)
         .from(books)
         .where(
             or(
@@ -102,7 +132,7 @@ export const searchBooksPaginated = async (query: string, page: number = 1, limi
     // Execute count and search select in parallel concurrently
     const [countResult, data] = await Promise.all([
         db.select({ total: count() }).from(books).where(whereClause),
-        db.select()
+        db.select(bookListColumns)
             .from(books)
             .where(whereClause)
             .orderBy(books.createdAt)
@@ -124,19 +154,13 @@ export const searchBooksPaginated = async (query: string, page: number = 1, limi
 }
 // tambah buku baru admin only — ID sequential: book-1, book-2, dst
 export const createBook = async (data: Omit<NewBook, 'id'>) => {
-    // Ambil semua ID yang formatnya book-N untuk cari nomor terbesar
-    const allBooks = await db.select({ id: books.id }).from(books)
-    const maxNum = allBooks.reduce((max, b) => {
-        const match = b.id.match(/^book-(\d+)$/)
-        if (match) {
-            const num = parseInt(match[1], 10)
-            return num > max ? num : max
-        }
-        return max
-    }, 0)
+    // ID dari Postgres sequence: satu round-trip, tanpa scan seluruh tabel,
+    // dan tidak balapan kalau dua admin menyimpan bersamaan (Quest 06).
+    const result: any = await db.execute(sql`select nextval('books_id_seq')::int as next_id`)
+    const nextId = Number(result.rows?.[0]?.next_id ?? result[0]?.next_id)
+    if (!Number.isFinite(nextId)) throw new Error('Gagal membuat ID buku')
 
-    const newId = `book-${maxNum + 1}`
-    const [book] = await db.insert(books).values({ ...data, id: newId }).returning()
+    const [book] = await db.insert(books).values({ ...data, id: `book-${nextId}` }).returning()
     return book
 }
 
@@ -166,6 +190,7 @@ export const getChapterByNumber = async (bookId: string, chapterNum: number) => 
         .select()
         .from(chapters)
         .where(and(eq(chapters.bookId, bookId), eq(chapters.number, chapterNum)))
+        .limit(1)
 
     if (!chapterData) return null
 
@@ -211,8 +236,9 @@ export const getAdminBookStats = async (): Promise<AdminBookStats> => {
 // Filter buku berdasarkan kategori (admin)
 export const getBooksByCategory = async (category: string) => {
     return await db
-        .select()
+        .select(bookListColumns)
         .from(books)
         .where(ilike(books.category, category))
         .orderBy(books.createdAt)
+        .limit(200)
 }

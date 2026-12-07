@@ -3,15 +3,6 @@ import { notifications } from '../../db/schema/notifications'
 import { eq, and, count } from 'drizzle-orm'
 import type { NotificationDTO, Paged, ServerRow } from '../../../../shared/api-types'
 
-//ambil semua notifikasi user (tanpa pagination — legacy)
-export const getUserNotifications = async (userId: string) => {
-    return await db
-        .select()
-        .from(notifications)
-        .where(eq(notifications.userId, userId))
-        .orderBy(notifications.createdAt)
-}
-
 //ambil notifikasi user dengan pagination
 export const getUserNotificationsPaginated = async (userId: string, page: number = 1, limit: number = 5): Promise<Paged<ServerRow<NotificationDTO>>> => {
     const offset = (page - 1) * limit

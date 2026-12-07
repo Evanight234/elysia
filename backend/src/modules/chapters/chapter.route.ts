@@ -3,19 +3,43 @@ import { authMiddleware } from '../../middleware/auth.middleware'
 import { adminOnly } from '../../middleware/role.middleware'
 import { db } from '../../db'
 import { chapters } from '../../db/schema'
-import { eq } from 'drizzle-orm'
+import { count, eq, sql } from 'drizzle-orm'
+import type { Paged, ServerAdminChapterRow } from '../../../../shared/api-types'
 import { successResponse, errorResponse, formatDbError } from '../../utils/response'
 
 export const chapterRoute = new Elysia({ prefix: '/chapters' })
 
-    // GET /chapters → semua chapter (user & admin)
+    // GET /chapters → daftar chapter untuk tabel admin.
+    // `content` dipangkas jadi `excerpt` (120 char) dan hasilnya dipaginasi:
+    // sebelumnya endpoint ini mengirim seluruh isi semua novel (Quest 05/06).
     .use(authMiddleware)
-    .get('/', async ({ set }) => {
+    .get('/', async ({ query, set }): Promise<any> => {
         try {
-            const data = await db
-                .select()
-                .from(chapters)
-                .orderBy(chapters.bookId, chapters.number)
+            const page = Math.max(Number(query.page) || 1, 1)
+            const limit = Math.min(Math.max(Number(query.limit) || 100, 1), 200)
+
+            const [countResult, items] = await Promise.all([
+                db.select({ total: count() }).from(chapters),
+                db
+                    .select({
+                        id: chapters.id,
+                        bookId: chapters.bookId,
+                        number: chapters.number,
+                        title: chapters.title,
+                        excerpt: sql<string>`coalesce(left(${chapters.content}, 120), '')`,
+                        createdAt: chapters.createdAt,
+                    })
+                    .from(chapters)
+                    .orderBy(chapters.bookId, chapters.number)
+                    .limit(limit)
+                    .offset((page - 1) * limit),
+            ])
+
+            const total = Number(countResult[0]?.total || 0)
+            const data: Paged<ServerAdminChapterRow> = {
+                items,
+                pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+            }
             return successResponse(data)
         } catch (err: any) {
             set.status = 500
