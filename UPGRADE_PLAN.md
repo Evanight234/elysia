@@ -598,9 +598,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 25 — Kompresi Brotli/Gzip
+### Quest 25 — Kompresi Brotli/Gzip ✅ **SELESAI (2026-12-06)**
 **Tujuan:** pastikan HTML/JS/CSS/JSON benar-benar terkompresi.
 **Effort:** S · **P0** · **Depends:** Q23
+
+> **Hasil:** Elysia sekarang mengompres body teks/JSON di `onAfterHandle` (Brotli bila didukung, kalau tidak gzip; ambang 1 KB) dan melewati response gambar. Terukur `/books/paginated`: **10.432 → 3.861 B dengan br (−63%)**, 4.869 B dengan gzip, `Content-Encoding: br` + `Vary` digabung benar (CORS + Accept-Encoding). JSON tetap valid setelah dekompresi (`curl --compressed` → 18 chapter).
+> Aset statis di Vercel sudah mendapat kompresi bawaan platform + header immutable (Q23).
 
 > 📊 Baseline: `curl -H 'Accept-Encoding: br, gzip'` ke API → **tidak ada** `Content-Encoding`, payload tetap 4.750.756 B.
 
@@ -616,9 +619,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 26 — Script pihak ketiga dimuat belakangan
+### Quest 26 — Script pihak ketiga dimuat belakangan ✅ **SELESAI (2026-12-06)**
 **Tujuan:** tidak ada third-party yang memblokir render.
 **Effort:** S · **P2** · **Depends:** Q24
+
+> **Hasil:** audit `index.html` → hanya **1 script** (bundle lokal, `type=module`) dan **1 preconnect** (Cloudinary). Tidak ada analytics/GTM. Google Fonts sudah hilang sejak Q24 sehingga tidak ada origin font pihak ketiga.
+> Ditambah guard otomatis: `frontend/scripts/check-third-party.mjs` + `bun run check:third-party` — gagal (exit 1) kalau ada script eksternal tanpa defer/async, preconnect ke origin yang tidak dipakai, atau Google Fonts kembali masuk.
 
 **Langkah**
 - [ ] Audit: sekarang satu-satunya pihak ketiga adalah Google Fonts (Q24 menuntaskannya). Tidak ada analytics/GTM di `index.html` — jaga tetap begitu.
@@ -634,9 +640,13 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ## FASE 4 — ARSITEKTUR
 
-### Quest 27 — Server-side render / prerender
+### Quest 27 — Server-side render / prerender 🟡 **TAHAP A SELESAI (2026-12-06)**
 **Tujuan:** FCP/SEO sekarang bergantung pada JS; SPA murni.
 **Effort:** XL · **P2** · **Depends:** Q19 · **Butuh keputusan**
+
+> **Tahap A (dipasang):** `useDocumentMeta()` mengisi `<title>`, `description`, OG/Twitter card, canonical, dan `robots` per halaman — diverifikasi di `/books/book-13`: title "METRO 2034 — Dmitry Glukhovsky — ElysiaApp", `og:type=book`, `og:image` absolut ke `/books/book-13/cover`. Ditambah `robots.txt` (blokir area privat) dan `sitemap.xml` statis.
+> **Tahap B (belum):** edge function yang menyuntikkan meta ke HTML untuk bot tanpa JS (WhatsApp/Twitter/Facebook). **Tahap C (belum):** migrasi ke React Router 7 framework mode (SSR penuh) — butuh auth pindah ke cookie `httpOnly`, karena `localStorage` tidak ada di server.
+> Jadi: **belum SSR**. Yang sudah ada adalah metadata per halaman + SEO dasar; LCP 4,3 s masih dipengaruhi JS bundle 100 KB yang harus dieksekusi.
 
 **Realita:** auth sekarang berbasis `localStorage` → **tidak kompatibel** dengan SSR. SSR menuntut token di cookie `httpOnly` + state per-request.
 

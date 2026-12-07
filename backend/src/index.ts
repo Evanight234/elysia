@@ -10,6 +10,7 @@ import { recommendationRoute } from './modules/recomendation/recomendation.route
 import { adminRoute } from './modules/admin/admin.route';
 import { chapterRoute } from './modules/chapters/chapter.route'
 import { errorResponse } from "./utils/response";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 
 const isProduction = process.env.NODE_ENV === 'production'
 
@@ -34,12 +35,40 @@ const app = new Elysia()
     },
     credentials: true,
   }))
-  .onAfterHandle(({ set }) => {
+  .onAfterHandle(({ set, request, response }: any) => {
     set.headers['X-Content-Type-Options'] = 'nosniff'
     set.headers['X-Frame-Options'] = 'DENY'
     set.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
     set.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     set.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:;"
+
+    // ── Kompresi response (Quest 25) ──────────────────────────────────
+    // Baseline Q00: API mengirim JSON 4,5 MB tanpa Content-Encoding sama sekali.
+    // Body gambar (Response) dilewati — sudah terkompresi, brotli malah membengkakkan.
+    if (response instanceof Response) return
+    if (response === null || response === undefined) return
+    if (typeof response === 'function') return
+
+    const accept = String(request?.headers?.get?.('accept-encoding') ?? '').toLowerCase()
+    const useBrotli = accept.includes('br')
+    const useGzip = !useBrotli && accept.includes('gzip')
+    if (!useBrotli && !useGzip) return
+
+    const text = typeof response === 'string' ? response : JSON.stringify(response)
+    if (typeof text !== 'string' || text.length < 1024) return
+
+    const compressed = useBrotli ? brotliCompressSync(text) : gzipSync(text)
+    set.headers['Content-Type'] = 'application/json;charset=utf-8'
+    set.headers['Content-Encoding'] = useBrotli ? 'br' : 'gzip'
+    // Vary bisa sudah diisi CORS (huruf kecil/besar berbeda) → gabungkan dengan aman
+    const existingVary = String(set.headers['Vary'] ?? set.headers['vary'] ?? '')
+    set.headers['Vary'] = existingVary
+      ? existingVary.toLowerCase().includes('accept-encoding')
+        ? existingVary
+        : `${existingVary}, Accept-Encoding`
+      : 'Accept-Encoding'
+    delete set.headers['Content-Length']
+    return compressed
   })
   .onError(({ code, error, set }: any) => {
     if (code === 'VALIDATION') {

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "check:third-party": "node scripts/check-third-party.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

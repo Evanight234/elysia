@@ -7,6 +7,7 @@ import './ReadChapter.css'
 import { useTranslation } from 'react-i18next'
 import { useToastContext } from '../../context/ToastContext'
 import { ChapterSkeleton } from '../../components/ui/Skeleton'
+import { useDocumentMeta } from '../../hooks/useDocumentMeta'
 
 // ── Tipe Data ──────────────────────────────────────────────
 import type { ChapterDetail, ChapterSummary, Paragraph as ParagraphDTO } from '@shared/api-types'
@@ -25,6 +26,9 @@ interface BookInfo {
 type ChapterListItem = ChapterSummary
 
 export default function ReadChapter() {
+    // Judul tab mengikuti chapter yang sedang dibaca (Quest 27 tahap A)
+    const [metaTitle, setMetaTitle] = useState<string | undefined>()
+    useDocumentMeta({ title: metaTitle, type: 'article' })
     const { bookId, chapterNumber } = useParams()
     const navigate = useNavigate()
     const contentRef = useRef<HTMLDivElement>(null)
@@ -72,6 +76,7 @@ export default function ReadChapter() {
                 })))
 
                 setChapter(chapterData)
+                setMetaTitle(`Chapter ${chapterData.number}: ${chapterData.title} — ${bookData.title}`)
                 setIsLiked(bookData.isLiked || false)
 
                 if (contentRef.current) {

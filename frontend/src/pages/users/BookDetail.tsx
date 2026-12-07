@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { useToastContext } from '../../context/ToastContext'
 import { translateCategory } from '../../utils/categoryHelper'
 import { useSidebarState } from '../../hooks/useSidebarState'
+import { useDocumentMeta } from '../../hooks/useDocumentMeta'
 import { BookDetailSkeleton } from '../../components/ui/Skeleton'
 import { imageUrl, imageSrcSet } from '../../utils/image'
 
@@ -25,6 +26,14 @@ export default function BookDetail() {
     const { t } = useTranslation()
     const { toast } = useToastContext()
     const { sidebarClass } = useSidebarState()
+
+    // Meta dokumen mengikuti data buku (Quest 27 tahap A)
+    useDocumentMeta({
+        title: book ? `${book.title} — ${book.author}` : undefined,
+        description: book?.description || undefined,
+        image: book?.cover || undefined,
+        type: 'book',
+    })
 
     // NOTE: Fetch full book details whenever the route parameter changes
     useEffect(() => {
