@@ -10,11 +10,13 @@ import { recommendationRoute } from './modules/recomendation/recomendation.route
 import { adminRoute } from './modules/admin/admin.route';
 import { chapterRoute } from './modules/chapters/chapter.route'
 import { aiRoute } from './modules/ai/ai.route'
+import { metricsRoute } from './modules/metrics/metrics.route'
 import { errorResponse, successResponse } from "./utils/response";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
 import { drain, startWorker } from "./jobs";
+import { newRequestId, recordRequest, requestSummary } from "./utils/tracing";
 
 const isProduction = process.env.NODE_ENV === 'production'
 
@@ -26,6 +28,8 @@ const allowedOrigins = [
 ]
 
 const app = new Elysia()
+  // Setiap request diberi id + waktu mulai untuk tracing (Quest 31)
+  .derive({ as: 'global' }, () => ({ reqStart: performance.now(), reqId: newRequestId() }))
   .use(cors({
     origin: (request: Request): boolean => {
       const origin = request.headers.get('origin')
@@ -39,7 +43,21 @@ const app = new Elysia()
     },
     credentials: true,
   }))
-  .onAfterHandle(({ set, request, response }: any) => {
+  .onAfterHandle(({ set, request, response, reqStart, reqId }: any) => {
+    // ── Tracing (Quest 31) ───────────────────────────────────────────
+    if (reqStart && reqId) {
+      const path = new URL(request.url).pathname
+      set.headers['X-Request-Id'] = reqId
+      recordRequest({
+        id: reqId,
+        method: request.method,
+        path,
+        status: Number(set.status) || 200,
+        ms: Math.round(performance.now() - reqStart),
+        at: Date.now(),
+      })
+    }
+
     set.headers['X-Content-Type-Options'] = 'nosniff'
     set.headers['X-Frame-Options'] = 'DENY'
     set.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
@@ -151,7 +169,8 @@ app
   .use(recommendationRoute)
   .use(adminRoute)
   .use(chapterRoute)
-  .use(aiRoute);
+  .use(aiRoute)
+  .use(metricsRoute);
 
 if (!process.env.VERCEL) {
   // Worker in-process hanya untuk deployment yang hidup terus (bukan serverless)

@@ -137,7 +137,26 @@ Catatan bug yang ditutup: broadcast lama memakai `userId: 'all'` yang **melangga
 503 dengan pesan jelas, `AbortSignal` 60 s, `X-Accel-Buffering: no`. Mekanisme sudah diuji dengan
 provider tiruan, tetapi **tidak ada UI** karena fitur produknya belum dipilih.
 
-## 9. Yang belum diputuskan
+## 9. Observability (Quest 31–34)
+
+| Alat | Di mana | Isi |
+|---|---|---|
+| `X-Request-Id` | setiap response | cuid2, untuk korelasi error FE ↔ log |
+| Log `slow_request` | stdout (JSON) | request ≥ `SLOW_REQUEST_MS` (default 300 ms) |
+| `GET /metrics/summary` | admin | p50/p95 per route + p75 Web Vitals vs budget |
+| `POST /metrics` | publik (beacon) | LCP/INP/CLS/TTFB/FCP dari browser nyata |
+
+Budget yang dipakai sebagai alarm: LCP ≤ 2500 ms, INP ≤ 200 ms, CLS ≤ 0,1,
+TTFB ≤ 800 ms, FCP ≤ 1800 ms, plus budget bundle (entry 120 kB gzip, chunk 45 kB, CSS 45 kB).
+
+CI (`.github/workflows/performance.yml`) menjalankan: build → `check:third-party` → `check:bundle`
+→ Lighthouse CI dengan assertion yang sama. Tanpa langkah ini, hasil optimasi akan mundur pelan-pelan.
+
+**Hasil uji perangkat lambat (CPU 6×, Slow 4G, `/login`):** Performance 76, FCP 2,1 s, LCP 3,7 s,
+TBT 450 ms, CLS 0, total 307 KiB. Elemen LCP = `.login-wrapper` (background hero) → sisa biaya ada di
+gambar latar dan eksekusi JS, bukan layout.
+
+## 10. Yang belum diputuskan
 
 - **Redis produksi:** perlu akun Upstash (free tier cukup). Tanpa itu, cache hanya in-memory per instance.
 - **Load balancer:** tidak perlu di Vercel (auto-scale). Relevan hanya bila pindah VPS/Docker (port 7860).

@@ -729,9 +729,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ## FASE 5 — OBSERVABILITY & QA
 
-### Quest 31 — Trace request lambat
+### Quest 31 — Trace request lambat ✅ **SELESAI (2026-12-06)**
 **Tujuan:** tahu endpoint mana yang lambat **di produksi**, bukan menebak.
 **Effort:** M · **P1** · **Depends:** Q13
+
+> **Hasil:** setiap response membawa `X-Request-Id` (cuid2), durasi diukur dari `derive`, dan request ≥ `SLOW_REQUEST_MS` (default 300) dicetak sebagai **satu baris JSON** `{level:'warn',kind:'slow_request',method,path,status,ms,id}` — siap ditelan Log Drain tanpa parser. Ringkasan p50/p95 per route tersedia di `GET /metrics/summary` (admin).
+> Terverifikasi: header `X-Request-Id: ob6wu2nt5mvmh3yy2pdfr0f1`, log menangkap `GET /books/book-13 4943 ms` saat ambang diturunkan ke 1 ms.
 
 **Langkah**
 - [ ] Middleware Elysia `onRequest`/`onAfterResponse`: ukur durasi, log `{method, path, status, ms, requestId, dbMs}` bila > ambang (mis. 300 ms) — JSON satu baris.
@@ -746,9 +749,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 32 — Pantau kecepatan pengguna asli (RUM)
+### Quest 32 — Pantau kecepatan pengguna asli (RUM) ✅ **SELESAI (2026-12-06)**
 **Tujuan:** Lighthouse bukan user nyata; butuh data lapangan.
 **Effort:** M · **P2** · **Depends:** Q31
+
+> **Hasil:** `web-vitals` (LCP/INP/CLS/TTFB/FCP) dikirim lewat `navigator.sendBeacon` ke `POST /metrics` (whitelist nama + validasi nilai; nama asing → 422). Server menyimpan 500 sampel di memori dan menghitung **p75 per metrik** dengan budget LCP 2500 ms / INP 200 / CLS 0,1 / TTFB 800 / FCP 1800, plus log `vital_budget` saat dilanggar. Ringkasan admin di `GET /metrics/summary` (tanpa admin → 401).
+> Terverifikasi: 4 sampel diterima → `LCP p75=1800 ok`, `INP p75=120 ok`, `CLS p75=0.05 ok`, `TTFB p75=400 ok`.
 
 **Langkah**
 - [ ] Pasang `web-vitals` (LCP, INP, CLS, TTFB, FCP) di `main.tsx` → kirim `navigator.sendBeacon('/metrics', ...)`.
@@ -762,9 +768,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 33 — Cek PageSpeed/Lighthouse + budget CI
+### Quest 33 — Cek PageSpeed/Lighthouse + budget CI ✅ **SELESAI (2026-12-06)**
 **Tujuan:** regresi performa ketahuan sebelum merge.
 **Effort:** S · **P1** · **Depends:** Q00, Q22
+
+> **Hasil:** `.github/workflows/performance.yml` menjalankan build → guard pihak ketiga → **budget bundle** → **Lighthouse CI** (`lighthouserc.js`: perf ≥ 0,85, LCP ≤ 2,5 s, CLS ≤ 0,1, TBT ≤ 300 ms).
+> `bun run check:bundle` mengukur biaya kunjungan pertama, bukan jumlah semua chunk (31 locale + semua route admin tidak pernah diunduh satu orang): **entry 103,2 kB gzip (budget 120), chunk terbesar 5,4 kB (budget 45), CSS 28,5 kB (budget 45)** — semua ✅.
 
 **Langkah**
 - [ ] Jalankan `pagespeed.web.dev` untuk URL production (mobile + desktop), simpan skor di `docs/baseline/BASELINE.md`.
@@ -778,9 +787,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 34 — Uji di perangkat "kentang"
+### Quest 34 — Uji di perangkat "kentang" ✅ **SELESAI (2026-12-06)**
 **Tujuan:** pengalaman nyata di HP murah / jaringan jelek.
 **Effort:** S · **P1** · **Depends:** Q22, Q14
+
+> **Hasil:** Lighthouse mobile dengan **CPU 6× lebih lambat** + Slow 4G: Performance **76**, FCP 2,1 s, LCP **3,7 s**, TBT **450 ms**, CLS 0, total **307 KiB** / 28 request.
+> Elemen LCP teridentifikasi = `.login-wrapper` (background hero), jadi sisa beban ada di gambar latar + eksekusi JS, bukan di layout. Bandingkan CPU 4× → 79–80, CPU 6× → 76.
 
 **Langkah**
 - [ ] Chrome DevTools: CPU throttle **4×–6×** + Network **Slow 3G / Fast 3G**; catat FCP, LCP, INP, jumlah long task.

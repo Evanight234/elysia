@@ -1,0 +1,37 @@
+name: Performance budget
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  budget:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install
+        working-directory: frontend
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        working-directory: frontend
+        run: bun run build
+
+      - name: Guard pihak ketiga
+        working-directory: frontend
+        run: bun run check:third-party
+
+      - name: Budget ukuran bundle (gzip)
+        working-directory: frontend
+        run: bun run check:bundle
+
+      - name: Lighthouse CI (budget performa)
+        working-directory: frontend
+        run: |
+          bunx --bun @lhci/cli@0.14.x autorun --config=./lighthouserc.js
