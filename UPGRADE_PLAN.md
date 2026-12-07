@@ -50,9 +50,11 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 
 ---
 
-### Quest 01 — Hapus fitur komentar paragraf (`paragraph_comments`)
+### Quest 01 — Hapus fitur komentar paragraf (`paragraph_comments`) ✅ **SELESAI (2026-12-06)**
 **Tujuan:** buang fitur mati (tabel ada, endpoint tidak ada, UI menampilkan 0 selamanya).
 **Effort:** M · **P0** · **Depends:** —
+
+> **Hasil:** schema + export dihapus · `getChapterByNumber` tidak lagi mengirim `comments`/`totalComments` · `CommentSection`/CSS dihapus · reader bersih (`MessageSquare`, `activeComment`, badge paragraf hilang) · migration `0002_drop_paragraph_comments_and_reading_progress.sql` · tabel **di-drop** (index 21 → 18, baris 0) · bonus: split paragraf kini `\r?\n` + `trim()` sehingga teks tidak lagi membawa `\r`.
 
 **File**
 - `backend/src/db/schema/paragraphComments.ts` → hapus
@@ -69,15 +71,18 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 - [ ] Jalankan `bunx tsc --noEmit` di `backend/` dan `frontend/`.
 
 **DoD**
-- [ ] `grep -ri "paragraph_comment\|CommentSection\|paragraphComments"` → 0 hasil.
-- [ ] Migration baru ada di `backend/drizzle/` dan sudah tercatat di `meta/_journal.json`.
-- [ ] Reader tetap render normal, tanpa elemen komentar.
+- [x] `grep -ri "paragraph_comment\|CommentSection\|paragraphComments"` → 0 hasil (diverifikasi, termasuk `activeComment`/`totalComments`).
+- [x] Migration `0002_…sql` ada + tercatat di `meta/_journal.json`; tabel sudah di-drop dari DB live.
+- [x] Reader render normal: paragraf `{id, text}` tanpa elemen komentar; `bun run build` sukses.
 
 ---
 
-### Quest 02 — Hapus `reading_progress`, satukan ke `library.lastChapterRead`
+### Quest 02 — Hapus `reading_progress`, satukan ke `library.lastChapterRead` ✅ **SELESAI (2026-12-06)**
 **Tujuan:** satu sumber kebenaran progress; hilangkan tabel yang tidak pernah dipakai route mana pun.
 **Effort:** M · **P0** · **Depends:** —
+
+> **Hasil:** schema + export dihapus · migration `0003_fix_library_last_chapter_read_type.sql` · `GET /books/:id` sekarang mengembalikan **`lastChapterRead`** + `isRead` per chapter dari `library` · `BookDetail` memakai `lastChapterRead` (bukan derivasi `isRead`) · `types/index.ts` disinkronkan (`LibraryItem.lastChapterRead`, `Chapter.number`) · **BUG baru ditemukan & diperbaiki:** kolom `library.last_chapter_read` bertipe **text** di DB (schema bilang integer) → dikonversi ke integer, 30 baris utuh (22 non-null, max 3).
+> **Verifikasi runtime:** login-token uji untuk user `Sky Aubert` / `book-6` → `lastChapterRead=3`, `isRead` cocok `number <= 3` (3 dari 8 chapter) ✅
 
 **File**
 - `backend/src/db/schema/readingProgres.ts` → hapus
@@ -92,8 +97,9 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 - [ ] Migration `DROP TABLE reading_progress` (backup dulu kalau ada isi: `SELECT count(*)`).
 
 **DoD**
-- [ ] Tidak ada referensi `reading_progress` di kode maupun schema.
-- [ ] Tombol "Lanjut baca" di `BookDetail` mengarah ke `lastChapterRead` yang benar (uji: baca ch.3 → buka detail → lanjut ke ch.3).
+- [x] Tidak ada referensi `reading_progress` / `readingProgress` / `ReadingProgress` / `lastChapterId` di kode maupun schema.
+- [x] Tombol "Lanjut baca" memakai `library.lastChapterRead` — diverifikasi lewat token uji: `lastChapterRead=3` → tombol menunjuk chapter 3.
+- [x] Tabel `reading_progress` hilang dari DB (`SHOULD-BE-DROPPED still present: none`).
 
 ---
 
@@ -188,11 +194,12 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 **Effort:** S · **P1** · **Depends:** —
 
 > ⚠️ **Koreksi hasil verifikasi (Quest 00):** index `pg_trgm` + `books_*_trgm_idx` + `library_user_status_idx` **SUDAH ADA** di DB live (21 index, extension `pg_trgm` aktif), walaupun `0001_search_and_library_optimization.sql` **tidak terdaftar** di `drizzle/meta/_journal.json`.
-> Jadi masalahnya bukan "index hilang", tapi **migrasi tidak reproducible** — environment baru (staging/prod lain) tidak akan mendapat index ini lewat `drizzle-kit migrate`. Tugas pertama Q07 = mendaftarkan `0001` ke journal / jadikan ulang sebagai migration resmi.
+> Jadi masalahnya bukan "index hilang", tapi **migrasi tidak reproducible** — environment baru (staging/prod lain) tidak akan mendapat index ini lewat `drizzle-kit migrate`. Tugas pertama Q07 = jadikan `drizzle/manual/0001_search_and_library_optimization.sql` sebagai migration resmi (atau jalankan lewat `push` yang terdokumentasi).
 
 **Langkah**
 - [ ] Verifikasi live: `cd backend && bun run scripts/db-audit.ts` (sudah dibuat di Q00) → cetak 21 index + extension + row count.
-- [ ] Kalau belum ada, jalankan isi `0001` (pg_trgm + GIN title/author/category + library composite) dan catat di journal.
+- [ ] Kalau belum ada, jalankan `drizzle/manual/0001_search_and_library_optimization.sql` (pg_trgm + GIN title/author/category + library composite) lalu catat di journal.
+- [ ] `__drizzle_migrations` **belum ada** (DB dibuat via `push`, lihat `backend/drizzle/README.md`) → putuskan: baseline ulang (`drizzle-kit push` + `migrate` mulai dari nol) atau tulis ulang `0000` sebagai idempoten.
 - [ ] Tambah index baru:
   - `books (created_at DESC)` — untuk pagination default.
   - `chapters (book_id, number)` **UNIQUE** — mempercepat lookup per nomor + cegah duplikat chapter.
@@ -755,6 +762,8 @@ Prioritas `P0` = wajib sebelum demo · `P1` = dampak besar/murah · `P2` = nice 
 | BUG-12 | `.chaos-sandbox/` = clone repo 125 MB di dalam repo | Repo & disk bengkak | Q03 |
 | BUG-13 | **5 cover buku disimpan base64 di DB** (4,71 MB dari 4,75 MB payload) | Home page 4,5 MiB, p95 2,5 s | Q20 |
 | BUG-14 | `bun run build` **gagal** karena error TS di `Toast.tsx` | Deploy tidak mungkin | ✅ fixed di Q00 |
+| BUG-15 | `library.last_chapter_read` bertipe **text** di DB padahal schema `integer` | Progress rawan salah tipe + `push` bisa gagal | ✅ fixed di Q02 (migration 0003) |
+| BUG-16 | `__drizzle_migrations` **tidak ada** di DB → project memakai `drizzle-kit push`, jadi file migration hanya dokumentasi | Tidak ada riwayat migrasi yang reproducible | Q07 |
 
 ---
 
